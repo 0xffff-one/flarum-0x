@@ -163,7 +163,7 @@ class RegisterUserHandler
         }
 
         if (! self::isAllowedHost($host)) {
-            throw new InvalidArgumentException('Provided avatar URL must not point at a loopback, link-local or reserved address.', 503);
+            throw new InvalidArgumentException('Provided avatar URL must not point at a loopback, link-local, private or reserved address.', 503);
         }
 
         $image = $this->imageManager->make($url);
@@ -185,8 +185,8 @@ class RegisterUserHandler
     }
 
     /**
-     * Rejects localhost and IP-literal hosts in loopback, link-local and
-     * reserved ranges. Other hostnames are left to the fetch, as before.
+     * Rejects localhost and IP-literal hosts in loopback, link-local, private
+     * and reserved ranges. Other hostnames are left to the fetch, as before.
      */
     private static function isAllowedHost(string $host): bool
     {
@@ -215,7 +215,7 @@ class RegisterUserHandler
                 : inet_ntop($packed);
         }
 
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) !== false;
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_NO_PRIV_RANGE) !== false;
     }
 
     private function fulfillToken(User $user, RegistrationToken $token)

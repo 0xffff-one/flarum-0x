@@ -304,7 +304,7 @@ class CreateTest extends TestCase
     public function invalidAvatarUrlProvider(): array
     {
         $invalid = 'Provided avatar URL must be a valid URI.';
-        $blockedAddress = 'Provided avatar URL must not point at a loopback, link-local or reserved address.';
+        $blockedAddress = 'Provided avatar URL must not point at a loopback, link-local, private or reserved address.';
 
         return [
             'relative path' => ['../image.png', $invalid],
@@ -318,6 +318,13 @@ class CreateTest extends TestCase
             'expanded ipv6 loopback literal' => ['https://[0:0:0:0:0:0:0:1]/image.png', $blockedAddress],
             'hex ipv4-mapped loopback literal' => ['http://[::ffff:7f00:1]/image.png', $blockedAddress],
             'hex ipv4-mapped metadata literal' => ['http://[::ffff:a9fe:a9fe]/image.png', $blockedAddress],
+            'ipv4 private 10/8 literal' => ['https://10.0.0.1/image.png', $blockedAddress],
+            'ipv4 private 172.16/12 literal' => ['https://172.16.0.1/image.png', $blockedAddress],
+            'ipv4 private 192.168/16 literal' => ['https://192.168.0.1/image.png', $blockedAddress],
+            'ipv6 unique-local fd00 literal' => ['https://[fd00::1]/image.png', $blockedAddress],
+            'ipv6 unique-local fc00 literal' => ['https://[fc00::1]/image.png', $blockedAddress],
+            'ipv4-mapped private literal' => ['https://[::ffff:192.168.0.1]/image.png', $blockedAddress],
+            'hex ipv4-mapped private literal' => ['https://[::ffff:c0a8:1]/image.png', $blockedAddress],
             'localhost' => ['http://localhost/image.png', $blockedAddress],
             'short ipv4 loopback' => ['http://127.1/image.png', $invalid],
             'decimal ipv4 loopback' => ['http://2130706433/image.png', $invalid],
