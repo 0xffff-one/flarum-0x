@@ -9,9 +9,12 @@ ENV LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
     COMPOSER_ALLOW_SUPERUSER=1 \
-    NGINX_VERSION=1.30.4
+    NGINX_VERSION=1.30.9
 
 COPY --from=nginx-packages /etc/apk/keys/nginx_signing.rsa.pub /etc/apk/keys/nginx_signing.rsa.pub
+
+# composer (pinned image instead of the getcomposer.org installer curl)
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 RUN \
     # China mainland mirrors
@@ -44,9 +47,6 @@ RUN \
     # APCu
     && pecl install apcu \
     && docker-php-ext-enable apcu --ini-name 10-docker-php-ext-apcu.ini \
-    # composer
-    && curl -sS https://getcomposer.org/installer | php \
-    && mv composer.phar /usr/local/bin/composer \
     # clean
     && apk del .build-deps \
     && rm -rf /tmp/pear ~/.pearrc \
