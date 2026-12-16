@@ -79,8 +79,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1
       xslt-polyfill:
-        specifier: ^1.0.21
-        version: 1.0.24
+        specifier: ^1.0.38
+        version: 1.0.38
     devDependencies:
       '@flarum/jest-config':
         specifier: ^1.0.1
@@ -3062,8 +3062,8 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
-  xslt-polyfill@1.0.24:
-    resolution: {integrity: sha512-CUAlGsr1NyDBlR2UnyhPA8N5x7KgakADkQzz8t7ZSk6N0LXKMtqoqEAm92pLsVgN2Tc+NEkNfRtLilR7qNdMjA==}
+  xslt-polyfill@1.0.38:
+    resolution: {integrity: sha512-/4cJmNC0+IOGjFe3kKAFhiSzGdmh9UobOqdyaWMJ8UNlAv+IyPYkTFZK3wY6N1x7INmI5TZAfbjJXmndL9m8Qg==}
 
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
@@ -6538,7 +6538,7 @@ snapshots:
 
   xmlchars@2.2.0: {}
 
-  xslt-polyfill@1.0.24: {}
+  xslt-polyfill@1.0.38: {}
 
   y18n@5.0.8: {}
 
