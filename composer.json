@@ -90,6 +90,16 @@
     "repositories": [
         {
             "type": "path",
+            "url": "packages/askvortsov/flarum-pwa",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "askvortsov/flarum-pwa": "v3.4.0"
+                }
+            }
+        },
+        {
+            "type": "path",
             "url": "packages/hikarilan/flarum-passkey-login",
             "options": {
                 "symlink": false
@@ -111,9 +121,6 @@
                 "patches/fof-upload-src-templates-markdownimagetemplate-php.patch",
                 "patches/fof-upload-src-adapters-manager-php.patch",
                 "patches/fof-upload-reject-svg-uploads.patch"
-            ],
-            "askvortsov/flarum-pwa": [
-                "patches/askvortsov-flarum-pwa-src-pushsender-php.patch"
             ],
             "fof/sitemap": {
                 "Remove User in Sitemap": "patches/fof-sitemap-1.patch"
