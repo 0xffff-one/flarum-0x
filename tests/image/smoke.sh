@@ -15,7 +15,7 @@ docker volume create "$name" >/dev/null
 trap cleanup EXIT
 docker run --pull never -d --network "$name" --name "$db" --network-alias mysql \
     -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=forum -e MYSQL_USER=forum \
-    -e MYSQL_PASSWORD="$secret" mysql:8.4 --log-bin-trust-function-creators=1 >/dev/null
+    -e MYSQL_PASSWORD="$secret" mysql:8.4 >/dev/null
 sql() {
     docker exec -e MYSQL_PWD="$secret" "$db" mysql -h127.0.0.1 -uforum -NBr forum -e "$1"
 }
@@ -71,7 +71,10 @@ post discussions '{"data":{"type":"discussions","attributes":{"title":"Smoke top
 parallel_four reply
 [[ $(sql 'select group_concat(number order by number) from test_posts where discussion_id=1') == 1,2,3,4,5 ]]
 [[ $(sql 'select allocated_number from test_discussions where id=1') == 5 ]]
+[[ $(sql "select count(*) from information_schema.columns where table_schema=database() and table_name='test_discussions' and column_name='allocated_number'") == 1 ]]
+[[ $(sql "select count(*) from information_schema.triggers where trigger_schema=database() and event_object_table='test_posts'") == 0 ]]
 echo 'Four concurrent replies: numbers 2–5'
+docker exec -i -u www-data "$name" php < "$(dirname "$0")/posting-veto.php"
 approve() {
     app php -r '
         (require "site.php")->bootApp();

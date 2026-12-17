@@ -1,15 +1,28 @@
 --- a/src/Post/Post.php
 +++ b/src/Post/Post.php
-@@ -80,4 +80,8 @@
+@@ -80,4 +80,21 @@
      public static string $type = '';
 
 +    protected function performInsert(Builder $query)
 +    {
-+        return $this->getConnection()->transaction(fn () => parent::performInsert($query));
++        return $this->getConnection()->transaction(function () use ($query) {
++            $db = $this->getConnection();
++            $discussion = $db->table('discussions')->where('id', $this->discussion_id)
++                ->lockForUpdate()->firstOrFail();
++            $this->number = 1 + $discussion->allocated_number;
++            $db->table('discussions')->where('id', $this->discussion_id)
++                ->update(['allocated_number' => $this->number]);
++
++            if (! parent::performInsert($query)) {
++                throw new \RuntimeException('Post insertion was vetoed');
++            }
++
++            return true;
++        });
 +    }
      public static function boot()
      {
-@@ -92,10 +96,7 @@
+@@ -92,10 +96,5 @@
              $db = static::getConnectionResolver()->connection();
 
 -            $post->number = new Expression('('.
@@ -18,9 +31,7 @@
 -                    ->selectRaw('COALESCE(MAX('.$db->getTablePrefix().'pn.number), 0) + 1')
 -                    ->toSql()
 -            .')');
-+            $parent = $db->table('discussions')->where('id', $post->discussion_id)
-+                ->lockForUpdate()->firstOrFail();
-+            $post->number = 1 + $parent->allocated_number;
++            // The allocator is advanced in performInsert's transaction.
          });
 
 --- a/src/Api/Resource/Concerns/HasHooks.php
@@ -77,13 +88,13 @@
 
 --- /dev/null
 +++ b/migrations/2026_12_17_000000_allocate_post_numbers.php
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,28 @@
 +<?php
 +
 +use Illuminate\Database\Schema\Blueprint;
 +use Illuminate\Database\Schema\Builder;
 +
-+// Offline migration only: stop every writer until backfill and trigger installation finish.
++// Offline migration only: stop every writer until backfill finishes.
 +return [
 +    'up' => function (Builder $schema) {
 +        $db = $schema->getConnection();
@@ -93,7 +104,6 @@
 +        $grammar = $db->getQueryGrammar();
 +        $posts = $grammar->wrapTable('posts');
 +        $discussions = $grammar->wrapTable('discussions');
-+        $trigger = $grammar->wrapTable('track_post_number');
 +        if (! $schema->hasColumn('discussions', 'allocated_number')) {
 +            $schema->table('discussions', function (Blueprint $table) {
 +                $table->unsignedInteger('allocated_number')->default(0);
@@ -101,10 +111,7 @@
 +        }
 +        $db->statement("UPDATE $discussions d SET allocated_number = GREATEST(allocated_number,
 +            COALESCE((SELECT MAX(number) FROM $posts WHERE discussion_id = d.id), 0))");
-+        // Raw inserts must also advance the high-water mark in the writer's transaction.
-+        $db->unprepared("CREATE TRIGGER $trigger AFTER INSERT ON $posts FOR EACH ROW
-+            UPDATE $discussions SET allocated_number = GREATEST(allocated_number, NEW.number)
-+            WHERE id = NEW.discussion_id");
++        // Raw imports must run offline and be followed by a full high-water backfill.
 +    },
 +    'down' => function () {
 +        throw new RuntimeException('Restore the matching pre-upgrade snapshot instead');
