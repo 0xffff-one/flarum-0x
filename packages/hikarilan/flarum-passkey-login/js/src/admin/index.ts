@@ -1,7 +1,8 @@
 import app from 'flarum/admin/app';
 
 app.initializers.add('hikarilan/flarum-passkey-login', () => {
-  app.extensionData
+  const legacy = app as typeof app & { extensionData: typeof app.registry };
+  (app.registry ?? legacy.extensionData)
     .for('hikarilan-passkey-login')
     .registerSetting({
       setting: 'hikarilan-passkey-login.relying_party.name',
