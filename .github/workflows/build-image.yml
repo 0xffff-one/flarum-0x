@@ -1,53 +1,114 @@
 name: Build Flarum Deploy Image
 
 on:
+  pull_request:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Promote a verified main candidate and notify the downstream build
+        type: boolean
+        default: false
+      sha:
+        description: Verified main commit (40 lowercase hex characters)
+        type: string
+      digest:
+        description: Verified candidate digest (sha256:...)
+        type: string
 
-concurrency:
-  group: build-deploy-image
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 env:
-  REGISTRY: ghcr.io
+  IMAGE: ghcr.io/0xffff-one/flarum-0x
 
 jobs:
-  build:
-    name: Build and Push Docker image
+  check:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.release && github.ref != 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: node tests/release-gate-check.js
+      - run: docker build .
+
+  candidate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.release))
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
+    concurrency: build-deploy-image
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           submodules: true
-
-      - name: Log in to the Container registry
-        uses: docker/login-action@f054a8b539a109f9f41c372932f1ae047eff08c9
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Declare some variables
-        id: vars
+          persist-credentials: false
+      - run: node tests/release-gate-check.js
+      - name: Publish candidate only
+        env:
+          TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          echo "##[set-output name=branch;]$(echo ${GITHUB_REF#refs/heads/})"
-          echo "::set-output name=sha_short::$(git rev-parse --short HEAD)"
+          [[ "$GITHUB_REF" == refs/heads/main && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          metadata="$RUNNER_TEMP/image.json"
+          docker buildx build --push --provenance=false --metadata-file "$metadata" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:${GITHUB_SHA::7}" .
+          digest=$(jq -er '."containerimage.digest"' "$metadata")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Commit: `%s`\n\nCandidate: `%s@%s`\n' "$GITHUB_SHA" "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build and Push
-        uses: docker/build-push-action@v2
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/0xffff-one/flarum-0x:latest,ghcr.io/0xffff-one/flarum-0x:${{ steps.vars.outputs.sha_short }}
-
-      - name: Trigger production build
+  promote:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release == true && inputs.sha != '' && inputs.digest != ''
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    concurrency: build-deploy-image
+    steps:
+      - name: Require recorded approval for this release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -XPOST -u "${{ secrets.PROD_USERNAME }}:${{ secrets.PROD_TOKEN }}" -H "Accept: application/vnd.github.everest-preview+json" -H "Content-Type: application/json" https://api.github.com/repos/${{ secrets.PROD_REPO }}/dispatches --data '{"event_type": "build_production_image"}'
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e 'any(.[]; .state == "approved" and any(.environments[]; .name == "release"))' >/dev/null
+      - name: Verify candidate and promote without rebuilding
+        shell: bash
+        env:
+          SHA: ${{ inputs.sha }}
+          DIGEST: ${{ inputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+          PROD_USERNAME: ${{ secrets.PROD_USERNAME }}
+          PROD_TOKEN: ${{ secrets.PROD_TOKEN }}
+          PROD_REPO: ${{ secrets.PROD_REPO }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ -n "$PROD_USERNAME" && -n "$PROD_TOKEN" && "$PROD_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          digest_of() {
+            docker buildx imagetools inspect "$1" | awk '$1 == "Digest:" {print $2}'
+          }
+          candidate=$(digest_of "$IMAGE:$SHA")
+          [[ "$candidate" == "$DIGEST" ]]
+          revision=$(docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .Image}}' | jq -er '.config.Labels["org.opencontainers.image.revision"]')
+          [[ "$revision" == "$SHA" ]]
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...$main" --jq .status)
+          [[ "$relation" == ahead || "$relation" == identical ]]
+          docker buildx imagetools create --prefer-index=false -t "$IMAGE:latest" "$IMAGE@$DIGEST"
+          latest=$(digest_of "$IMAGE:latest")
+          [[ "$latest" == "$DIGEST" ]]
+          status=$(curl -fsS -o /dev/null -w '%{http_code}' -u "$PROD_USERNAME:$PROD_TOKEN" \
+            -H 'Content-Type: application/json' "https://api.github.com/repos/$PROD_REPO/dispatches" \
+            --data '{"event_type":"build_production_image"}')
+          [[ "$status" == 204 ]]
