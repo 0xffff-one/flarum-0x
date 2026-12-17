@@ -22,16 +22,16 @@ $settings = new class implements SettingsRepositoryInterface {
         return [];
     }
 
-    public function get($key, $default = null)
+    public function get(string $key, mixed $default = null): mixed
     {
         return $default;
     }
 
-    public function set($key, $value)
+    public function set($key, $value): void
     {
     }
 
-    public function delete($keyLike)
+    public function delete($keyLike): void
     {
     }
 };

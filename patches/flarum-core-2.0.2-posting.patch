@@ -1,0 +1,112 @@
+--- a/src/Post/Post.php
++++ b/src/Post/Post.php
+@@ -80,4 +80,8 @@
+     public static string $type = '';
+
++    protected function performInsert(Builder $query)
++    {
++        return $this->getConnection()->transaction(fn () => parent::performInsert($query));
++    }
+     public static function boot()
+     {
+@@ -92,10 +96,7 @@
+             $db = static::getConnectionResolver()->connection();
+
+-            $post->number = new Expression('('.
+-                $db->table('posts', 'pn')
+-                    ->whereRaw($db->getTablePrefix().'pn.discussion_id = '.intval($post->discussion_id))
+-                    ->selectRaw('COALESCE(MAX('.$db->getTablePrefix().'pn.number), 0) + 1')
+-                    ->toSql()
+-            .')');
++            $parent = $db->table('discussions')->where('id', $post->discussion_id)
++                ->lockForUpdate()->firstOrFail();
++            $post->number = 1 + $parent->allocated_number;
+         });
+
+--- a/src/Api/Resource/Concerns/HasHooks.php
++++ b/src/Api/Resource/Concerns/HasHooks.php
+@@ -34,4 +34,22 @@
+     public function createAction(object $model, Context $context): object
+     {
++        if (!$this instanceof \Flarum\Api\Resource\DiscussionResource && !$this instanceof \Flarum\Api\Resource\PostResource) {
++            return $this->createUnlocked($model, $context);
++        }
++        $db = $model->getConnection();
++        return $db->transaction(function () use ($model, $context, $db) {
++            $actor = $context->getActor();
++            if ($actor->exists) {
++                $db->table('users')->where('id', $actor->id)->lockForUpdate()->firstOrFail();
++            }
++            if ($model instanceof \Flarum\Post\Post) {
++                $db->table('discussions')->where('id', $model->discussion_id)->lockForUpdate()->firstOrFail();
++            }
++            return $this->createUnlocked($model, $context);
++        });
++    }
++
++    private function createUnlocked(object $model, Context $context): object
++    {
+         if (! $this instanceof Creatable) {
+             throw new RuntimeException(
+--- a/src/Discussion/Command/ReadDiscussionHandler.php
++++ b/src/Discussion/Command/ReadDiscussionHandler.php
+@@ -34,13 +34,15 @@
+         $discussion = $this->discussions->findOrFail($command->discussionId, $actor);
+
+-        $state = $discussion->stateFor($actor);
+-        $state->read($command->lastReadPostNumber);
+-
+-        $this->events->dispatch(
+-            new UserDataSaving($state)
+-        );
+-
+-        $state->save();
+-
++        $db = $discussion->getConnection();
++        $state = $db->transaction(function () use ($db, $actor, $discussion, $command) {
++            $db->table('discussions')->where('id', $discussion->id)->lockForUpdate()->firstOrFail();
++            $key = ['discussion_id' => $discussion->id, 'user_id' => $actor->id];
++            $db->table('discussion_user')->upsert([$key], array_keys($key), ['user_id']);
++            $state = UserState::where($key)->lockForUpdate()->firstOrFail();
++            $state->read($command->lastReadPostNumber);
++            $this->events->dispatch(new UserDataSaving($state));
++            if (!$state->save()) throw new \RuntimeException('state save veto');
++            return $state;
++        });
+         $this->dispatchEventsFor($state);
+
+--- /dev/null
++++ b/migrations/2026_12_17_000000_allocate_post_numbers.php
+@@ -0,0 +1,32 @@
++<?php
++
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Database\Schema\Builder;
++
++// Offline migration only: stop every writer until backfill and trigger installation finish.
++return [
++    'up' => function (Builder $schema) {
++        $db = $schema->getConnection();
++        if ($db->getDriverName() !== 'mysql') {
++            throw new RuntimeException('Post allocation requires MySQL');
++        }
++        $grammar = $db->getQueryGrammar();
++        $posts = $grammar->wrapTable('posts');
++        $discussions = $grammar->wrapTable('discussions');
++        $trigger = $grammar->wrapTable('track_post_number');
++        if (! $schema->hasColumn('discussions', 'allocated_number')) {
++            $schema->table('discussions', function (Blueprint $table) {
++                $table->unsignedInteger('allocated_number')->default(0);
++            });
++        }
++        $db->statement("UPDATE $discussions d SET allocated_number = GREATEST(allocated_number,
++            COALESCE((SELECT MAX(number) FROM $posts WHERE discussion_id = d.id), 0))");
++        // Raw inserts must also advance the high-water mark in the writer's transaction.
++        $db->unprepared("CREATE TRIGGER $trigger AFTER INSERT ON $posts FOR EACH ROW
++            UPDATE $discussions SET allocated_number = GREATEST(allocated_number, NEW.number)
++            WHERE id = NEW.discussion_id");
++    },
++    'down' => function () {
++        throw new RuntimeException('Restore the matching pre-upgrade snapshot instead');
++    },
++];

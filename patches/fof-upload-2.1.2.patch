@@ -1,0 +1,79 @@
+--- a/src/Adapters/Manager.php
++++ b/src/Adapters/Manager.php
+@@ -15,4 +15,5 @@
+ use Aws\CommandInterface;
+ use Aws\S3\S3Client;
++use Flarum\Foundation\Config as ForumConfig;
+ use Flarum\Foundation\Paths;
+ use Flarum\Foundation\ValidationException;
+@@ -50,5 +51,6 @@
+         protected SettingsRepositoryInterface $settings,
+         protected UrlGenerator $url,
+-        protected Config $config
++        protected Config $config,
++        protected ForumConfig $forumConfig
+     ) {
+     }
+@@ -165,5 +167,5 @@
+         }
+
+-        $leagueAdapter = new AwsS3V3Adapter($client, $config['bucket']);
++        $leagueAdapter = new AwsS3V3Adapter($client, $config['bucket'], $this->forumConfig['fof_upload_prefix'] ?? '');
+
+         return new Adapters\AwsS3(
+--- a/src/Repositories/FileRepository.php
++++ b/src/Repositories/FileRepository.php
+@@ -451,5 +451,5 @@
+
+     /**
+-     * If an SVG has been uploaded, remove any unwanted tags & attrs, if possible.
++     * Reject SVG before any adapter writes, even when MIME detection fails.
+      *
+      *
+@@ -463,18 +463,27 @@
+     public function sanitizeSvg(Upload $file, string $mime): void
+     {
+-        if (!Str::startsWith($mime, 'image/svg')) {
+-            return;
++        if (Str::startsWith(strtolower($mime), 'image/svg') || $this->hasSvgRoot($file)) {
++            throw new ValidationException(['upload' => $this->translator->trans('fof-upload.api.upload_errors.forbidden_type')]);
+         }
++    }
+
+-        $cleanSvg = $this->sanitizer->sanitize(file_get_contents($file->getPathname()));
+-
+-        /** @phpstan-ignore-next-line */
+-        if (!$cleanSvg || $cleanSvg === false) {
+-            //TODO maybe expose the error list via ValidationException?
+-            //$issues = $this->sanitizer->getXmlIssues();
++    private function hasSvgRoot(Upload $file): bool
++    {
++        // Inspect the document element, not arbitrary <svg> snippets in text or metadata.
++        $xml = new \XMLReader();
++        $flags = LIBXML_NONET | LIBXML_NO_XXE | LIBXML_NOERROR | LIBXML_NOWARNING;
++        if (!$xml->open($file->getPathname(), null, $flags)) {
+             throw new ValidationException(['upload' => $this->translator->trans('fof-upload.api.upload_errors.svg_failure')]);
+         }
+-
+-        file_put_contents($file->getPathname(), $cleanSvg, LOCK_EX);
++        try {
++            while ($xml->read()) {
++                if ($xml->nodeType === \XMLReader::ELEMENT) {
++                    return strcasecmp($xml->localName, 'svg') === 0;
++                }
++            }
++            return false;
++        } finally {
++            $xml->close();
++        }
+     }
+
+--- a/src/Templates/MarkdownImageTemplate.php
++++ b/src/Templates/MarkdownImageTemplate.php
+@@ -43,5 +43,5 @@
+     public function preview(File $file, ?string $displayName = null): string
+     {
+-        return '![Image description]('.$file->url.')';
++        return '![]('.$file->url.')';
+     }
+ }

@@ -1,157 +1,72 @@
 {
-    "name": "flarum/flarum",
-    "description": "Delightfully simple forum software.",
-    "type": "project",
-    "keywords": [
-        "forum",
-        "discussion"
-    ],
-    "homepage": "https://flarum.org/",
-    "license": "MIT",
-    "authors": [
-        {
-            "name": "Flarum",
-            "email": "info@flarum.org",
-            "homepage": "https://flarum.org/team"
+  "name": "flarum/flarum",
+  "type": "project",
+  "require": {
+    "php": "^8.5",
+    "ext-exif": "*",
+    "ext-gd": "*",
+    "ext-gmp": "*",
+    "ext-pcntl": "*",
+    "ext-pdo_mysql": "*",
+    "ext-xmlreader": "*",
+    "ext-zip": "*",
+    "flarum-lang/chinese-simplified": "2.0.6",
+    "flarum/approval": "2.0.1",
+    "flarum/bbcode": "2.0.1",
+    "flarum/core": "2.0.2",
+    "flarum/emoji": "2.0.1",
+    "flarum/flags": "2.0.1",
+    "flarum/lang-english": "2.0.0",
+    "flarum/likes": "2.0.2",
+    "flarum/lock": "2.0.1",
+    "flarum/markdown": "2.0.1",
+    "flarum/mentions": "2.0.3",
+    "flarum/pusher": "2.0.0",
+    "flarum/statistics": "2.0.1",
+    "flarum/sticky": "2.0.2",
+    "flarum/subscriptions": "2.0.1",
+    "flarum/suspend": "2.0.2",
+    "flarum/tags": "2.0.2",
+    "flectar/flarum-turnstile": "2.0.1",
+    "fof/drafts": "2.0.2",
+    "fof/first-post-approval": "2.0.0",
+    "fof/formatting": "2.0.0",
+    "fof/links": "2.1.0",
+    "fof/oauth": "2.0.2",
+    "fof/pages": "2.1.1",
+    "fof/pwa": "2.0.1",
+    "fof/redis": "2.1.0",
+    "fof/seo": "4.0.0-beta.16",
+    "fof/sitemap": "3.1.0",
+    "fof/socialprofile": "2.0.0",
+    "fof/split": "2.0.1",
+    "fof/upload": "2.1.2",
+    "fof/user-bio": "2.0.2",
+    "fof/webhooks": "2.0.0",
+    "hikarilan/flarum-passkey-login": "dev-main",
+    "ianm/syndication": "2.0.0-beta.1",
+    "league/flysystem-aws-s3-v3": "3.35.3",
+    "marc1706/fast-image-size": "1.3.1",
+    "minishlink/web-push": "11.0.1",
+    "onliner/imgproxy-php": "0.1.1",
+    "overtrue/pinyin": "4.1.0",
+    "s9e/text-formatter": "2.19.3",
+    "the-turk/flarum-diff": "dev-main",
+    "the-turk/flarum-mathren": "dev-main"
+  },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "packages/*/*",
+      "options": {
+        "symlink": false,
+        "versions": {
+          "the-turk/flarum-diff": "dev-main",
+          "the-turk/flarum-mathren": "dev-main",
+          "hikarilan/flarum-passkey-login": "dev-main"
         }
-    ],
-    "support": {
-        "issues": "https://github.com/flarum/core/issues",
-        "source": "https://github.com/flarum/flarum",
-        "docs": "https://flarum.org/docs/"
-    },
-    "require": {
-        "askvortsov/flarum-pwa": "*",
-        "clarkwinkelmann/flarum-ext-first-post-approval": "^1.0",
-        "cweagans/composer-patches": "^1.7",
-        "flarum-lang/chinese-simplified": "dev-master",
-        "flarum/approval": "*",
-        "flarum/bbcode": "*",
-        "flarum/core": "^1.2",
-        "flarum/emoji": "*",
-        "flarum/flags": "*",
-        "flarum/lang-english": "*",
-        "flarum/likes": "*",
-        "flarum/lock": "*",
-        "flarum/markdown": "*",
-        "flarum/mentions": "*",
-        "flarum/pusher": "*",
-        "flarum/statistics": "*",
-        "flarum/sticky": "*",
-        "flarum/subscriptions": "*",
-        "flarum/suspend": "*",
-        "flarum/tags": "*",
-        "flectar/flarum-turnstile": "*",
-        "fof/drafts": "*",
-        "fof/formatting": "*",
-        "fof/links": "*",
-        "fof/nightmode": "*",
-        "fof/oauth": "*",
-        "fof/pages": "^1.0",
-        "fof/redis": "*",
-        "fof/seo": "3.0.6",
-        "fof/sitemap": "*",
-        "fof/socialprofile": "*",
-        "fof/split": "*",
-        "fof/upload": "*",
-        "fof/user-bio": "*",
-        "fof/webhooks": "*",
-        "hikarilan/flarum-passkey-login": "*",
-        "ianm/syndication": "*",
-        "league/flysystem-aws-s3-v3": "1.*",
-        "marc1706/fast-image-size": "^1.1",
-        "minishlink/web-push": "*",
-        "onliner/imgproxy-php": "^0.1",
-        "overtrue/pinyin": "~4.0",
-        "s9e/text-formatter": "^2.12",
-        "the-turk/flarum-diff": "*",
-        "the-turk/flarum-mathren": "*"
-    },
-    "autoload": {
-        "psr-4": {
-            "Flarum0x\\": "src/"
-        }
-    },
-    "config": {
-        "preferred-install": "dist",
-        "sort-packages": true,
-        "optimize-autoloader": true,
-        "apcu-autoloader": true,
-        "allow-plugins": {
-            "cweagans/composer-patches": true
-        }
-    },
-    "minimum-stability": "dev",
-    "prefer-stable": true,
-    "repositories": [
-        {
-            "type": "path",
-            "url": "packages/askvortsov/flarum-pwa",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "askvortsov/flarum-pwa": "v3.4.0"
-                }
-            }
-        },
-        {
-            "type": "path",
-            "url": "packages/hikarilan/flarum-passkey-login",
-            "options": {
-                "symlink": false
-            }
-        },
-        {
-            "type": "path",
-            "url": "packages/*/*"
-        },
-        {
-            "type": "composer",
-            "url": "https://packagist.org"
-        }
-    ],
-    "extra": {
-        "composer-exit-on-patch-failure": true,
-        "patches": {
-            "fof/upload": [
-                "patches/fof-upload-src-templates-markdownimagetemplate-php.patch",
-                "patches/fof-upload-src-adapters-manager-php.patch",
-                "patches/fof-upload-reject-svg-uploads.patch"
-            ],
-            "fof/sitemap": {
-                "Remove User in Sitemap": "patches/fof-sitemap-1.patch"
-            },
-            "illuminate/support": [
-                "patches/illuminate-support-php85-nullable-params.patch"
-            ],
-            "illuminate/collections": [
-                "patches/illuminate-collections-php85-nullable-params.patch"
-            ],
-            "illuminate/container": [
-                "patches/illuminate-container-php85-nullable-params.patch"
-            ],
-            "illuminate/contracts": [
-                "patches/illuminate-contracts-php85-nullable-params.patch"
-            ],
-            "illuminate/events": [
-                "patches/illuminate-events-php85-nullable-params.patch"
-            ],
-            "charescape/serialize-closure": [
-                "patches/charescape-serialize-closure-php85-nullable-params.patch"
-            ],
-            "fof/nightmode": [
-                "patches/fof-nightmode-php85-nullable-params.patch"
-            ]
-        }
-    },
-    "scripts": {
-        "post-install-cmd": [
-            "echo 'Replace jsdelivr with Cloudflare cdnjs cdn...'",
-            "sed -i 's/\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/pusher-js@7\\.0\\.3\\/dist\\/web\\/pusher\\.min\\.js/https:\\/\\/cdnjs.cloudflare.com\\/ajax\\/libs\\/pusher\\/7.0.3\\/pusher.min.js/g' vendor/flarum/pusher/js/dist/forum.js",
-            "sed -i 's/const y=\"https:\\/\\/cdn\\.jsdelivr\\.net\\/gh\\/twitter\\/twemoji@\"+\\/(\\[0-9\\]+)\\.\\[0-9\\]+\\.\\[0-9\\]+\\/g\\.exec(h\\.base)\\[1\\]+\"\\/assets\\/\"\\;/const y=\"https:\\/\\/cdnjs\\.cloudflare\\.com\\/ajax\\/libs\\/twemoji\\/16.0.1\\/\"\\;/' vendor/flarum/emoji/js/dist/forum.js"
-        ]
-    },
-    "require-dev": {
-        "symplify/vendor-patches": "^11.2"
+      }
     }
+  ],
+  "license": "MIT"
 }

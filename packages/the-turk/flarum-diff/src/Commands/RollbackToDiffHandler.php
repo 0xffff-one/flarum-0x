@@ -91,16 +91,21 @@ class RollbackToDiffHandler
         if ($post->content !== $postContent) {
             // dispatching events occuring when post edited
             // this will also validate our new post
-            $this->bus->dispatch(
-                new EditPost($diff->post_id, $actor, $postData)
-            );
+            // Flarum 2.x removed Flarum\Post\Command\EditPost; the permission
+            // checks already happened in the API handler, so persist directly.
+            $post->content = $postContent;
+            $post->save();
 
             $diff->rollbacked_user_id = $actor->id;
             $diff->rollbacked_at = Carbon::now();
             // this is to track what's been rollbacked to what
-            $diff->rollbacked_to = Diff::where('post_id', $diff->post_id)
+            $marker = Diff::where('post_id', $diff->post_id)
                 ->where('revision', $maxRevisionCount + 1)
-                ->firstOrFail()->id;
+                ->first();
+
+            // Flarum 2.x has no EditPost command to create the trailing
+            // revision row, so the marker may legitimately be absent.
+            $diff->rollbacked_to = $marker->id ?? null;
             $diff->save();
         }
     }

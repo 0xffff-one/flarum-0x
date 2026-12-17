@@ -16,7 +16,7 @@ import addPostQuoteButton from './addPostQuoteButton';
 import addTextEditorButton from './addTextEditorButton';
 import delimiterReplacer from './utils/katex/delimiterReplacer';
 import getPrimaryDelimiters from './utils/katex/getPrimaryDelimiters';
-import getFlarumComposers from './utils/getFlarumComposers';
+import { eachFlarumComposer, isFlarumComposer } from './utils/getFlarumComposers';
 
 app.initializers.add(
   'the-turk-mathren',
@@ -127,7 +127,7 @@ app.initializers.add(
     // Replace alias delimiters with BBCode delimiters `onsubmit`
     // because they must be saved with BBCode delimiters. Keep in mind that
     // we strictly need BBCode tags (and their `ignoreTags()` method) to support Markdown.
-    getFlarumComposers().forEach((composer) => {
+    eachFlarumComposer((composer) => {
       override(composer.prototype, 'onsubmit', function (original) {
         this.composer.fields.content(replaceDelimiters(this.composer.fields.content()));
         original();
@@ -139,7 +139,7 @@ app.initializers.add(
       const $textarea = vnode.dom.querySelector('textarea');
       const composerClass = app.composer.body.componentClass;
 
-      if (getFlarumComposers().indexOf(composerClass) === -1) {
+      if (!isFlarumComposer(composerClass)) {
         // If this isn't a native Flarum composer (i.e. it created by an extension)
         // then we will replace alias delimiters with BBCode ones on the fly.
         // Because it seems there is no way to manipulate their `onsubmit` call

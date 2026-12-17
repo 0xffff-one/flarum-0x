@@ -1,7 +1,7 @@
 import { extend } from 'flarum/common/extend';
 
 import app from 'flarum/common/app';
-import CommentPost from 'flarum/common/components/CommentPost';
+import CommentPost from 'flarum/forum/components/CommentPost';
 import Page from 'flarum/common/components/Page';
 import Post from 'flarum/common/models/Post';
 import Model from 'flarum/common/Model';
@@ -21,7 +21,12 @@ app.initializers.add('the-turk-diff', () => {
 
     // replace "edited" text to "edited" button
     if (post.isEdited() && !post.isHidden() && post.canViewEditHistory() && post.revisionCount() > 0) {
-      items.replace('edited', DiffDropdown.component({ post }));
+      // Flarum 1.x ItemList has replace(); 2.0 removed it in favour of setContent().
+      if (typeof items.setContent === 'function') {
+        items.setContent('edited', DiffDropdown.component({ post }));
+      } else {
+        items.replace('edited', DiffDropdown.component({ post }));
+      }
     }
 
     // remove diffs cache when post is editing

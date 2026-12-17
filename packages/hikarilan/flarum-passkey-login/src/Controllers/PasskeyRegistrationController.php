@@ -6,8 +6,8 @@ use Flarum\Http\RequestUtil;
 use Flarum\User\Exception\NotAuthenticatedException;
 use Hikarilan\FlarumPasskeyLogin\PasskeyWebauthn;
 use Hikarilan\FlarumPasskeyLogin\Models\Passkey;
-use Illuminate\Contracts\Cache;
-use Illuminate\Session;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Session\Session;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -22,11 +22,11 @@ use Webauthn\PublicKeyCredentialUserEntity;
 class PasskeyRegistrationController implements RequestHandlerInterface
 {
 
-    protected Cache\Store $cache;
+    protected CacheRepository $cache;
 
     protected PasskeyWebauthn $webauthn;
 
-    public function __construct(Cache\Store $cache, PasskeyWebauthn $webauthn)
+    public function __construct(CacheRepository $cache, PasskeyWebauthn $webauthn)
     {
         $this->cache = $cache;
         $this->webauthn = $webauthn;
@@ -43,7 +43,7 @@ class PasskeyRegistrationController implements RequestHandlerInterface
 
         $actor->assertRegistered();
 
-        /** @var Session\Store $session */
+        /** @var Session $session */
         $session = $request->getAttribute('session');
 
         $timeout = $this->webauthn->getTimeout();

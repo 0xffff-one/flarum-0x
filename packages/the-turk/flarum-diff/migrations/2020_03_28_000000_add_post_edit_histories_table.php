@@ -6,9 +6,27 @@ use Illuminate\Database\Schema\Builder;
 return [
     /**
      * Run the migrations.
+     *
+     * Never drops an existing table: a pre-existing post_edit_histories (for
+     * example when the migrations row was lost during an upgrade) is kept as
+     * long as it has the columns the extension needs, otherwise this fails
+     * loudly instead of destroying edit history.
      */
     'up' => function (Builder $schema) {
-        $schema->dropIfExists('post_edit_histories');
+        if ($schema->hasTable('post_edit_histories')) {
+            $required = ['id', 'post_id', 'actor_id', 'revision', 'created_at', 'content', 'rollbacked_to'];
+            $missing = array_values(array_filter($required, function ($column) use ($schema) {
+                return ! $schema->hasColumn('post_edit_histories', $column);
+            }));
+
+            if ($missing) {
+                throw new RuntimeException(
+                    'post_edit_histories already exists with an incompatible shape; missing columns: '.implode(', ', $missing).'. Refusing to modify or drop existing edit history.'
+                );
+            }
+
+            return;
+        }
 
         $schema->create('post_edit_histories', function (Blueprint $table) {
             $table->increments('id');

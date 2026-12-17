@@ -6,7 +6,7 @@
  */
 
 import { extend } from 'flarum/common/extend';
-import TextEditor from 'flarum/components/TextEditor';
+import TextEditor from 'flarum/common/components/TextEditor';
 
 import TextEditorButton from './components/TextEditorButton';
 

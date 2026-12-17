@@ -12,10 +12,10 @@ import Component from 'flarum/common/Component';
 import Dropdown from 'flarum/common/components/Dropdown';
 import Separator from 'flarum/common/components/Separator';
 import ItemList from 'flarum/common/utils/ItemList';
-import icon from 'flarum/common/helpers/icon';
+import Icon from 'flarum/common/components/Icon';
 
 import getPrimaryDelimiters from '../utils/katex/getPrimaryDelimiters';
-import getFlarumComposers from '../utils/getFlarumComposers';
+import { isFlarumComposer } from '../utils/getFlarumComposers';
 
 export default class TextEditorButton extends Component {
   oninit(vnode) {
@@ -39,7 +39,7 @@ export default class TextEditorButton extends Component {
       {
         className: 'MathRen-buttonsDropdown',
         buttonClassName: 'Button Button--flat',
-        label: icon('fas fa-square-root-alt'),
+        label: Icon.component({ name: 'fas fa-square-root-alt' }),
       },
       this.items().toArray()
     );
@@ -113,7 +113,7 @@ export default class TextEditorButton extends Component {
     // If this isn't a native Flarum composer (i.e. it created by an extension),
     // then we will use BBCode delimiters no matter what because we're
     // replacing alias delimiters on the fly. This causing wrong cursor location.
-    this.delimiters = getPrimaryDelimiters.bind(this, app.forum, getFlarumComposers().indexOf(composerClass) === -1)();
+    this.delimiters = getPrimaryDelimiters.bind(this, app.forum, !isFlarumComposer(composerClass))();
 
     // opening tag (left delimiter)
     const leftDelim = displayMode

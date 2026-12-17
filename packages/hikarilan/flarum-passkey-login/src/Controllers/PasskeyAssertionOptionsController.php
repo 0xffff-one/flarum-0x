@@ -4,8 +4,8 @@ namespace Hikarilan\FlarumPasskeyLogin\Controllers;
 
 use Exception;
 use Hikarilan\FlarumPasskeyLogin\PasskeyWebauthn;
-use Illuminate\Contracts\Cache;
-use Illuminate\Session;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Session\Session;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -15,10 +15,10 @@ use Webauthn\PublicKeyCredentialRequestOptions;
 class PasskeyAssertionOptionsController implements RequestHandlerInterface
 {
 
-    protected Cache\Store $cache;
+    protected CacheRepository $cache;
     protected PasskeyWebauthn $webauthn;
 
-    public function __construct(PasskeyWebauthn $webauthn, Cache\Store $cache)
+    public function __construct(PasskeyWebauthn $webauthn, CacheRepository $cache)
     {
         $this->webauthn = $webauthn;
         $this->cache = $cache;
@@ -39,7 +39,7 @@ class PasskeyAssertionOptionsController implements RequestHandlerInterface
             timeout: $timeout * 1000,
         );
 
-        /** @var Session\Store $session */
+        /** @var Session $session */
         $session = $request->getAttribute('session');
 
         $this->cache->put("passkey_assertion_options_{$session->getId()}", $publicKeyCredentialRequestOptions, $timeout);
