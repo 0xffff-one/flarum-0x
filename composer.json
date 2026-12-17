@@ -21,8 +21,6 @@
         "docs": "https://flarum.org/docs/"
     },
     "require": {
-        "afrux/forum-widgets-core": "*",
-        "afrux/news-widget": "*",
         "askvortsov/flarum-pwa": "*",
         "clarkwinkelmann/flarum-ext-first-post-approval": "^1.0",
         "cweagans/composer-patches": "^1.7",
@@ -37,7 +35,6 @@
         "flarum/lock": "*",
         "flarum/markdown": "*",
         "flarum/mentions": "*",
-        "flarum/nicknames": "*",
         "flarum/pusher": "*",
         "flarum/statistics": "*",
         "flarum/sticky": "*",
@@ -51,7 +48,6 @@
         "fof/nightmode": "*",
         "fof/oauth": "*",
         "fof/pages": "^1.0",
-        "fof/recaptcha": "*",
         "fof/redis": "*",
         "fof/sitemap": "*",
         "fof/socialprofile": "*",
