@@ -41,7 +41,7 @@ JSON
 docker run --rm "${args[@]}" -u www-data "$image" php -r '
     $container = (require "site.php")->bootApp()->getContainer();
     $manager = $container->make(Flarum\Extension\ExtensionManager::class);
-    foreach (["fof-first-post-approval", "fof-upload", "hikarilan-passkey-login", "the-turk-diff", "the-turk-mathren"] as $id) {
+    foreach (["fof-sitemap", "fof-first-post-approval", "fof-upload", "hikarilan-passkey-login", "the-turk-diff", "the-turk-mathren"] as $id) {
         $manager->enable($id);
     }'
 docker run -d --name "$name" "${args[@]}" "$image" >/dev/null
@@ -87,3 +87,42 @@ parallel_four approve
 [[ $(sql 'select first_post_approval_count from test_users where id=1') == $((before+1)) ]]
 echo 'Four concurrent approval listener calls: one increment'
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/upload.php"
+
+# The default profile threshold is strictly greater than five comments.
+reply 5
+reply 6
+[[ $(sql "select comment_count from test_users where id=1") -gt 5 ]]
+echo 'Checking /sitemap.xml'
+xml=$(app curl -fsS http://127.0.0.1/sitemap.xml)
+if [[ "$xml" == *'<sitemapindex'* ]]; then
+    sets=$(grep -oE '/sitemap-[0-9]+[.]xml' <<< "$xml" | sort -u)
+    xml=''
+    for set in $sets; do
+        echo "Checking $set"
+        xml+=$(app curl -fsS "http://127.0.0.1$set")
+    done
+fi
+[[ "$xml" == *'/d/1'* && "$xml" != *'/u/'* ]]
+echo 'Sitemap includes the discussion and excludes profiles'
+app sh -ec 'grep -l flarum0x-site-fancybox public/assets/forum*.js >/dev/null'
+echo 'Site initializer delivered'
+
+# Only the disposable volume is changed here. Start a new CLI process after switching drivers.
+docker exec "$name" php -r '
+    $config = require "config.php";
+    $config["redisConfig"] = ["host"=>"127.0.0.1", "port"=>6379, "database"=>0, "prefix"=>"isolated:"];
+    file_put_contents("config.php", "<?php return ".var_export($config,true).";");
+'
+app php flarum info | grep -Ei 'queue driver|session driver'
+app php -r '
+    $container = (require "site.php")->bootApp()->getContainer();
+    $cache = $container->make(Illuminate\Contracts\Cache\Repository::class);
+    $queue = $container->make(Illuminate\Contracts\Queue\Queue::class);
+    echo get_class($cache->getStore())," ",get_class($queue->getDriver()),PHP_EOL;
+    if (!$cache->getStore() instanceof Illuminate\Cache\RedisStore || !$queue->getDriver() instanceof Illuminate\Queue\RedisQueue) exit(1);
+    $cache->put("site-test", "ok", 60);
+    if ($cache->get("site-test") !== "ok") exit(1);
+    $queue->pushRaw(json_encode(["id"=>"test","attempts"=>0,"job"=>"noop"]), "probe");
+    if ($queue->size("probe") !== 1) exit(1);
+    echo "Redis cache and isolated queue passed",PHP_EOL;
+'

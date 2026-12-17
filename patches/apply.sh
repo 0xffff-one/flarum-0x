@@ -14,6 +14,7 @@ apply() {
     patch --batch --forward --fuzz=0 -d "$1" -p1 < "../patches/$2.patch"
 }
 apply flarum/core flarum-core-2.0.2-posting
+apply flarum/core flarum-core-2.0.2-avatar-public-only
 apply fof/first-post-approval fof-first-post-approval-2.0.0
 apply fof/upload fof-upload-2.1.2
 sha256sum -c ../patches/patched.sha256

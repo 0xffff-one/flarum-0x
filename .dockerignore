@@ -3,6 +3,9 @@
 !composer.json
 !composer.lock
 !packages/
+!resources/
+!src/
+!extend.php
 !patches/
 !flarum
 !public/

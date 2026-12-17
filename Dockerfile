@@ -28,6 +28,9 @@ FROM platform
 ENV START_QUEUE=false START_SCHEDULER=false
 COPY --from=dependencies /var/www/flarum/vendor vendor/
 COPY composer.json composer.lock flarum build/app/site.php ./
+COPY extend.php ./
+COPY src/ src/
+COPY resources/ resources/
 COPY public/index.php public/
 COPY public/jump/ public/jump/
 COPY build/app/zzz-forum.conf /usr/local/etc/php-fpm.d/
