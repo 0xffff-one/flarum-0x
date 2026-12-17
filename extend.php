@@ -30,7 +30,6 @@ return array_filter([
     // (new Extend\Middleware('forum'))->add(GlobalLandingPageMiddleware::class),
     (new Extend\Frontend('forum'))
         ->css(__DIR__ . '/resources/less/post-table.less')
-        ->css(__DIR__ . '/resources/less/nav-widget.less')
         ->css(__DIR__ . '/resources/less/custom.less'),
     (new Extend\Event)
         ->listen(Saving::class, GenerateCustomSlugWhenSaving::class),
