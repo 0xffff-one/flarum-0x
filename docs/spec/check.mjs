@@ -1,6 +1,6 @@
-// Full-site delta check. Optional argument: alternate delta file.
+// The integration delta covers the whole site; other deltas cover changed IDs.
 import { readFileSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
@@ -42,19 +42,32 @@ function ids(body) {
 
 function entries(body) {
   const labels = [...body.matchAll(/^- \*\*([^*]+)\*\*/gm)].map(m => m[1]);
-  assert(labels.length, 'missing behavior entries');
-  for (const label of labels) assert.match(label, /^[A-Z]+-\d{2}( \/ [A-Z]+-\d{2})*$/);
-  return ids(labels.join(' '));
+  const declared = new Set();
+  for (const label of labels) {
+    assert.match(label, /^[A-Z]+-\d{2}( \/ [A-Z]+-\d{2})*$/);
+    for (const id of label.split(' / ')) {
+      assert(!declared.has(id), `duplicate declaration: ${id}`);
+      declared.add(id);
+    }
+  }
+  return declared;
 }
 
 const current = read(base);
 const existing = entries(current);
 const [added, modified, removed, scenarios] = sections.values();
-const known = new Set([...existing, ...entries(added)]);
-const changed = new Set([...entries(modified), ...entries(removed)]);
+const known = new Set(existing);
+for (const id of entries(added)) {
+  assert(!existing.has(id), `duplicate declaration: ${id}`);
+  known.add(id);
+}
+const changed = entries([added, modified, removed].join('\n'));
+assert(changed.size, 'empty delta');
 const tested = ids(scenarios);
 for (const id of ids(current)) assert(existing.has(id), `unknown current ID: ${id}`);
 for (const id of ids(text)) assert(known.has(id), `unknown ID: ${id}`);
-for (const id of existing) assert(changed.has(id), `missing delta: ${id}`);
-for (const id of known) assert(tested.has(id), `missing scenario: ${id}`);
-console.log(`OK: structure, links, ${existing.size} current IDs, ${known.size} covered IDs`);
+if (basename(delta) === 'flarum-2-site.md') {
+  for (const id of existing) assert(changed.has(id), `missing delta: ${id}`);
+}
+for (const id of changed) assert(tested.has(id), `missing scenario: ${id}`);
+console.log(`OK: structure, links, ${existing.size} current IDs, ${changed.size} covered IDs`);

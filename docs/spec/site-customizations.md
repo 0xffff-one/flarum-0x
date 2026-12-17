@@ -30,7 +30,18 @@
 - **AUTH-01** core 的 `src/Group/Permission.php` 从 group_permission 映射组授权；扩展开关、顺序和实际授权不在锁文件。[SEO 迁移说明](../fof-seo-upgrade.md) 要求核对新旧 canConfigure 授权，不能假定已迁移。
 - **REDIS-01** 仅非空 redisConfig 注册 `fof/redis` 1.1.6（队列、缓存、会话）；`build/supervisor/supervisor.conf` 独立启动 Redis、应用、队列与调度，不保证连接成功或命令可用。
 
-## 4. 镜像与发布
+## 4. 托管扩展与发帖
+
+前四项由 Composer path 管理，路径相对 `packages/`，仅确认代码存在。
+
+- **PASS-01** `hikarilan/flarum-passkey-login/src/Controllers/PasskeyAssertionController.php` 按会话用缓存标记挑战已消费，验证后更新序列化凭据并登录；依赖缓存原子性。
+- **DIFF-01** `the-turk/flarum-diff/src/Api/Controllers/ListDiffController.php` 检查 viewEditHistory 后按帖子 ID 取历史；`Commands/RollbackToDiffHandler.php` 区分本人和全局回滚权限。不能据此证明隐藏帖历史也受保护。
+- **MATH-01** `the-turk/flarum-mathren/extend.php` 配置 KaTeX、行内和块级分隔符及别名，`src/ConfigureTextFormatter.php` 配置格式化；实际设置可能不同。
+- **PUSH-01** `askvortsov/flarum-pwa/src/PushSender.php` 读 VAPID 密钥，发送失败仅 404/410 删订阅；`Api/Controller/AddPushSubscriptionController.php` 按 endpoint 查找，另有数量淘汰。查询未显式限定大小写。
+- **APPROVE-01** 仓根 `vendor/clarkwinkelmann/flarum-ext-first-post-approval/src/Listeners/`（锁定 1.0.1）：UnapproveNewPosts 区分新讨论阈值和累计阈值，豁免 firstPostWithoutApproval；CountPostApprovals 不计隐藏帖。
+- **TX-01** core `src/Discussion/Command/StartDiscussionHandler.php` 先存讨论，首帖异常时捕获 Exception 删除讨论补偿；`src/Post/Command/PostReplyHandler.php` 保存回复，`src/Post/Post.php` 创建时按讨论取最大楼号加一。未见覆盖全程的事务或显式串行锁，不能推定并发安全。
+
+## 5. 镜像与发布
 
 - **RUN-01** `Dockerfile` 用 PHP 8.5 FPM、Nginx，Composer 忽略平台要求，依赖 `patches/*php85*` 适配可空参数，不构建 JS。配置和资产软链到持久卷，`build/app/site.php` 指定存储路径。`build/app/start-app.sh` 应用分支递归改 storage、assets 属主为 www-data；Supervisor 以 root 启动，队列和调度未显式降权，有异主写入风险。
 - **REL-01** `.github/workflows/build-image.yml` 在 main 每次 push（含纯文档）或 workflow_dispatch 时推 latest 和短 SHA 标签，再请求生产构建 dispatch。无 PR 验证、摘要审批或手动触发分支保护逻辑；并发分组不能阻止误发，发出请求也不证明部署成功。
