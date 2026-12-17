@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1cf5b991de1488676019b65b12c8e1c8",
+    "content-hash": "d839cc3021d8a080351a4e2d6d3b5f5d",
     "packages": [
         {
             "name": "askvortsov/flarum-pwa",
@@ -4004,6 +4004,99 @@
                 }
             ],
             "time": "2026-03-06T23:46:36+00:00"
+        },
+        {
+            "name": "fof/seo",
+            "version": "3.0.6",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/FriendsOfFlarum/seo.git",
+                "reference": "7adf3bbb89e02352a55080a1394c64393e5295f4"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/FriendsOfFlarum/seo/zipball/7adf3bbb89e02352a55080a1394c64393e5295f4",
+                "reference": "7adf3bbb89e02352a55080a1394c64393e5295f4",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "flarum/core": "^1.8.0",
+                "flarum/tags": "^1.8",
+                "php": "^8.2"
+            },
+            "conflict": {
+                "franzl/flarum-open-links-in-new-tab": "*",
+                "zerosonesfun/elint": "*"
+            },
+            "replace": {
+                "v17development/flarum-seo": "*"
+            },
+            "require-dev": {
+                "flarum/likes": "^1.8",
+                "flarum/phpstan": "^1.0",
+                "flarum/testing": "^1.0.0",
+                "fof/best-answer": "^1.7",
+                "fof/discussion-language": "*",
+                "fof/discussion-views": "*",
+                "fof/gamification": "*",
+                "fof/pages": "^1.0"
+            },
+            "suggest": {
+                "fof/discussion-language": "Sets per-discussion inLanguage in structured data for multi-language forums.",
+                "fof/discussion-views": "Adds a view-count interaction statistic to discussion structured data.",
+                "fof/sitemap": "Provides sitemap and robots.txt functionality."
+            },
+            "type": "flarum-extension",
+            "extra": {
+                "flarum-extension": {
+                    "icon": {
+                        "name": "fas fa-check",
+                        "color": "#fff",
+                        "backgroundColor": "#e74c3c"
+                    },
+                    "title": "FoF SEO",
+                    "category": "feature",
+                    "optional-dependencies": [
+                        "flarum/tags",
+                        "fof/pages",
+                        "fof/sitemap",
+                        "fof/best-answer",
+                        "fof/discussion-views",
+                        "fof/discussion-language"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "FoF\\Seo\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "FriendsOfFlarum",
+                    "homepage": "https://github.com/FriendsOfFlarum"
+                }
+            ],
+            "description": "Adds SEO tags for your Flarum forum",
+            "homepage": "https://friendsofflarum.org",
+            "support": {
+                "docs": "https://github.com/FriendsOfFlarum/seo/blob/1.x/docs/README.md",
+                "forum": "https://discuss.flarum.org/d/39374",
+                "issues": "https://github.com/FriendsOfFlarum/seo/issues",
+                "source": "https://github.com/FriendsOfFlarum/seo"
+            },
+            "funding": [
+                {
+                    "url": "https://opencollective.com/fof",
+                    "type": "open_collective"
+                }
+            ],
+            "time": "2026-06-15T15:02:48+00:00"
         },
         {
             "name": "fof/sitemap",
@@ -14438,87 +14531,6 @@
                 "source": "https://github.com/tijsverkoyen/CssToInlineStyles/tree/v2.4.0"
             },
             "time": "2025-12-02T11:56:42+00:00"
-        },
-        {
-            "name": "v17development/flarum-seo",
-            "version": "v2.0.9",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/FriendsOfFlarum/seo.git",
-                "reference": "d76aa7dd02f72dfdeba08e790550317fe16a597f"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/FriendsOfFlarum/seo/zipball/d76aa7dd02f72dfdeba08e790550317fe16a597f",
-                "reference": "d76aa7dd02f72dfdeba08e790550317fe16a597f",
-                "shasum": ""
-            },
-            "require": {
-                "ext-json": "*",
-                "flarum/core": "^1.0.0",
-                "php": "^8.0"
-            },
-            "conflict": {
-                "franzl/flarum-open-links-in-new-tab": "*",
-                "zerosonesfun/elint": "*"
-            },
-            "require-dev": {
-                "flarum/phpstan": "^1.0",
-                "flarum/tags": "^1.8",
-                "fof/best-answer": "^1.6",
-                "fof/pages": "^1.0"
-            },
-            "suggest": {
-                "fof/sitemap": "Allows you to generate powerful sitemap.xml files"
-            },
-            "type": "flarum-extension",
-            "extra": {
-                "flagrow": {
-                    "discuss": "https://discuss.flarum.org/d/18316"
-                },
-                "flarum-extension": {
-                    "icon": {
-                        "name": "fas fa-check",
-                        "color": "#ffffff",
-                        "backgroundColor": "#0072ff"
-                    },
-                    "title": "SEO",
-                    "category": "feature",
-                    "optional-dependencies": [
-                        "flarum/tags"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "V17Development\\FlarumSeo\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "V17 Development",
-                    "email": "info@v17.dev"
-                }
-            ],
-            "description": "Adds SEO tags for your Flarum forum",
-            "homepage": "https://v17.dev/projects/flarum-seo",
-            "support": {
-                "docs": "https://community.v17.dev/knowledgebase/category/flarum-seo",
-                "forum": "https://discuss.flarum.org/d/18316",
-                "issues": "https://github.com/v17development/flarum-seo/issues",
-                "source": "https://github.com/v17development/flarum-seo"
-            },
-            "funding": [
-                {
-                    "url": "https://opencollective.com/fof",
-                    "type": "open_collective"
-                }
-            ],
-            "time": "2025-10-13T16:24:53+00:00"
         },
         {
             "name": "voku/portable-ascii",
