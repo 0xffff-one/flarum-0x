@@ -49,6 +49,7 @@
         "fof/oauth": "*",
         "fof/pages": "^1.0",
         "fof/redis": "*",
+        "fof/seo": "3.0.6",
         "fof/sitemap": "*",
         "fof/socialprofile": "*",
         "fof/split": "*",
@@ -64,8 +65,7 @@
         "overtrue/pinyin": "~4.0",
         "s9e/text-formatter": "^2.12",
         "the-turk/flarum-diff": "*",
-        "the-turk/flarum-mathren": "*",
-        "v17development/flarum-seo": "*"
+        "the-turk/flarum-mathren": "*"
     },
     "autoload": {
         "psr-4": {
@@ -120,9 +120,6 @@
             ],
             "fof/sitemap": {
                 "Remove User in Sitemap": "patches/fof-sitemap-1.patch"
-            },
-            "v17development/flarum-seo": {
-                "Keep object_type indexable on MySQL 5.7": "patches/v17development-seo-mysql57-object-type-index.patch"
             },
             "illuminate/support": [
                 "patches/illuminate-support-php85-nullable-params.patch"
