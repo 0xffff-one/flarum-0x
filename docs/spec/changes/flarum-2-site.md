@@ -65,3 +65,4 @@
     在相同环境运行 `php tests/site-php/rich-text.php < tests/site-php/rich-text.json`。合成源码对应 1.8.23 XML 及去除脚本与属性后的 HTML。复核引用列表、代码、图片、中文链接。#35 和 #54 记录直接解析的历史行为，编辑器别名和转义另验，调整解析顺序时逐例审查差异。
     在启用 MathRen、Markdown 和 BBCode 的隔离站根目录运行 `php tests/site-php/mathren-legacy.php < tests/site-php/mathren-legacy.json`。六组合成正文须重现 1.8.23 的 XML，旧 XML 渲染后行内和块级数量须匹配。另在浏览器复核矩阵与分式、代码和金额原样保留。编辑器单美元别名须按迁移设置单测，API 用显式标签。
 11. APPROVE-01 / TX-01：删除尾帖后迁移，首条新回复必须高于旧索引和已读楼号。阈值前后和豁免组审核符合原规则；并发回复及事件帖无重号。RR 事务已建立旧快照时，另一连接通过 PHP Post model 提交高号帖子，旧事务随后回复仍按计数列协议取得下一楼号。注入 creating veto 和插入失败，均不得遗留帖子或增加 allocated_number；外层回滚不得留下帖子或计数。干净安装存在并正确回填 allocated_number、无触发器；离线导入后回填再恢复写入。首帖失败不留空讨论，旧 queued message 仍经 PHP model 写计数列，不重复写帖、计数或推送。
+    多位作者并发在同一标签开帖。Tags 的 DiscussionResourceFields 在新讨论通过权限检查后、关联写入前按 ID 锁定标签，避免外键共享锁升级死锁。核对成功数、首帖与标签讨论数。回滚使用匹配的原镜像和快照。

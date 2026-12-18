@@ -131,3 +131,29 @@ app php -r '
     if ($queue->size("probe") !== 1) exit(1);
     echo "Redis cache and isolated queue passed",PHP_EOL;
 '
+
+# Distinct authors avoid serializing on the actor lock before tags are attached.
+app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->enable("flarum-tags");'
+tag=$(sql 'select id from test_tags where parent_id is null and position is not null order by position limit 1')
+[[ $tag =~ ^[0-9]+$ ]]
+initial=$(sql "select discussion_count from test_tags where id=$tag")
+declare -a author_keys
+for actor in {2..5}; do
+    author_keys[$actor]=$(openssl rand -hex 24)
+    sql "insert into test_users (id,username,email,password,is_email_confirmed,joined_at)
+          values ($actor,'Writer$actor','writer$actor@example.invalid','disabled',1,now());
+         insert into test_group_user (user_id,group_id) values ($actor,1);
+         insert into test_api_keys (\`key\`,user_id,created_at) values ('${author_keys[$actor]}',$actor,now())"
+done
+open_topic() {
+    local token=${author_keys[$(($1+1))]}
+    post discussions "$(jq -cn --arg tag "$tag" --arg n "$round-$1" \
+        '{data:{type:"discussions",attributes:{title:("Tagged "+$n),content:("Test "+$n)},relationships:{tags:{data:[{type:"tags",id:$tag}]}}}}')"
+}
+for round in 1 2 3; do parallel_four open_topic; done
+[[ $(sql "select discussion_count from test_tags where id=$tag") == $((initial+12)) ]]
+[[ $(sql "select count(distinct d.id) from test_discussions d
+           join test_posts p on p.id=d.first_post_id and p.discussion_id=d.id
+           join test_discussion_tag dt on dt.discussion_id=d.id
+           where dt.tag_id=$tag and p.number=1 and d.allocated_number=1 and d.user_id between 2 and 5") == 12 ]]
+echo 'Concurrent tagged discussions: 12 topics, first posts and tag count verified'
