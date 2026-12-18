@@ -94,6 +94,9 @@ docker exec -i -u www-data "$name" php < "$(dirname "$0")/upload.php"
 reply 5
 reply 6
 [[ $(sql "select comment_count from test_users where id=1") -gt 5 ]]
+docker exec -i -u www-data "$name" php < "$(dirname "$0")/legacy.php"
+reply 7
+[[ $(sql "select max(number) from test_posts where discussion_id=1") == 13 ]]
 echo 'Checking /sitemap.xml'
 xml=$(app curl -fsS http://127.0.0.1/sitemap.xml)
 if [[ "$xml" == *'<sitemapindex'* ]]; then
