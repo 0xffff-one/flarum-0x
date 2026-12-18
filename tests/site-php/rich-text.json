@@ -1,0 +1,38 @@
+[
+  [
+    "issue-54",
+    "价格 \\$5 和 \\$10，行内代码 `$x$`，公式 [imath]x=5[/imath]。",
+    "<r><p>价格 \\$5 和 \\$10，行内代码 <C><s>`</s>$x$<e>`</e></C>，公式 <IMATH><s>[imath]</s>x=5<e>[/imath]</e></IMATH>。</p></r>",
+    "<p>价格 \\$5 和 \\$10，行内代码 <code>$x$</code>，公式 <span>x=5</span>。</p>"
+  ],
+  [
+    "issue-35",
+    "行内 $E=mc^2$ 与 \\(E=mc^2\\) 以及 [imath]E=mc^2[/imath]。",
+    "<r><p>行内 $E=mc<SUP><s>^</s>2</SUP>$ 与 <ESC><s>\\</s>(</ESC>E=mc<SUP><s>^</s>2<ESC><s>\\</s>)</ESC></SUP> 以及 <IMATH><s>[imath]</s>E=mc^2<e>[/imath]</e></IMATH>。</p></r>",
+    "<p>行内 $E=mc<sup>2</sup>$ 与 (E=mc<sup>2)</sup> 以及 <span>E=mc^2</span>。</p>"
+  ],
+  [
+    "quote-list",
+    "> **引用** [链接](https://example.org/a)\n\n1. 第一项\n2. `x^2`",
+    "<r><QUOTE><i>&gt; </i><p><STRONG><s>**</s>引用<e>**</e></STRONG> <URL url=\"https://example.org/a\"><s>[</s>链接<e>](https://example.org/a)</e></URL></p></QUOTE>\n\n<LIST type=\"decimal\"><LI><s>1. </s>第一项</LI>\n<LI><s>2. </s><C><s>`</s>x^2<e>`</e></C></LI></LIST></r>",
+    "<blockquote><div><p><strong>引用</strong> <a>链接</a></p></div></blockquote>\n\n<ol><li>第一项</li>\n<li><code>x^2</code></li></ol>"
+  ],
+  [
+    "code",
+    "```php\n$price = 5; // [imath]x[/imath]\n```",
+    "<r><CODE lang=\"php\"><s>```php</s><i>\n</i>$price = 5; // [imath]x[/imath]<i>\n</i><e>```</e></CODE></r>",
+    "<pre><code>$price = 5; // [imath]x[/imath]</code></pre>"
+  ],
+  [
+    "image",
+    "![示意图](https://example.org/test.png)",
+    "<r><p><IMG alt=\"示意图\" src=\"https://example.org/test.png\"><s>![</s>示意图<e>](https://example.org/test.png)</e></IMG></p></r>",
+    "<p><img></p>"
+  ],
+  [
+    "cjk-link",
+    "中文（[链接](https://example.org/path?q=1)），**重点**。",
+    "<r><p>中文（<URL url=\"https://example.org/path?q=1\"><s>[</s>链接<e>](https://example.org/path?q=1)</e></URL>），<STRONG><s>**</s>重点<e>**</e></STRONG>。</p></r>",
+    "<p>中文（<a>链接</a>），<strong>重点</strong>。</p>"
+  ]
+]

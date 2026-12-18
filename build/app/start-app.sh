@@ -8,6 +8,16 @@ done
 mkdir -p /data/flarum/assets/avatars
 case ${1:-app} in
     app) exec php-fpm ;;
+    # Run once after migrations, before opening the site to traffic.
+    publish-assets)
+        php flarum cache:clear
+        php flarum assets:publish
+        test -s public/assets/xslt-polyfill/xslt-polyfill.min.js
+        # Flysystem may create 0700 directories. Only expose generated bundles.
+        for dir in public/assets/js public/assets/xslt-polyfill; do
+            test -d "$dir" || continue
+            find "$dir" -type d -exec chmod 755 {} +
+        done ;;
     queue) exec php flarum queue:work --verbose --tries=3 --timeout=90 ;;
     scheduler)
         while true; do

@@ -91,3 +91,6 @@
     loadFancybox();
   });
 })();
+
+// Flarum bootExtensions reads .extend on every registered module.
+module.exports = {};

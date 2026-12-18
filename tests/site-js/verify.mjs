@@ -104,6 +104,7 @@ const modules = {
   } },
 };
 const sandbox = {
+  module: {},
   flarum: { reg: {
     get(scope, name) {
       assert.equal(scope, 'core');
@@ -121,6 +122,7 @@ lifecycle = { fancyboxCalls: 0 };
 sandbox.URL = URL;
 sandbox.document.baseURI = 'https://example.invalid/';
 vm.runInNewContext(forumJs, sandbox);
+assert.ok(sandbox.module.exports, "Flarum bootExtensions requires site-custom exports");
 initializer();
 assert.equal(typeof lifecycle.oncreate, 'function');
 lifecycle.oncreate.call({ $(selector) {
@@ -174,6 +176,7 @@ function fallbackJQuery() {
 fallbackJQuery.fn = {};
 fallbackJQuery.data = () => undefined;
 vm.runInNewContext(forumJs, {
+  module: {},
   flarum: { reg: {
     get(_namespace, id) { return fallbackModules[`core/${id}`]; },
     onLoad(namespace, id, callback) { callback(fallbackModules[`${namespace}/${id}`]); },

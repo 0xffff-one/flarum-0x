@@ -50,6 +50,8 @@ app sh -ec 'test ! -w config.php && test ! -w vendor && test -w public/assets &&
 app curl --retry 6 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1/ -o /dev/null
 app curl -fsS http://127.0.0.1/api | jq -e '.data.attributes.title == "Synthetic Forum"'
 app php flarum info
+app /start-app.sh publish-assets
+app curl -fsS http://127.0.0.1/assets/xslt-polyfill/xslt-polyfill.min.js | cmp - <(app cat vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js)
 
 token=$(openssl rand -hex 24)
 sql "insert into test_api_keys (\`key\`,user_id,created_at) values ('$token',1,now())"
