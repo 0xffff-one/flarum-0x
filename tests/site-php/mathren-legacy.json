@@ -1,0 +1,44 @@
+[
+  [
+    "行内与独立公式",
+    "**从平方和开始**\n\n直角三角形的两条直角边是 [imath]a=3[/imath]、[imath]b=4[/imath]，斜边是 [imath]c=5[/imath]。\n\n[math]c=\\sqrt{a^2+b^2}=\\sqrt{9+16}=5[/math]\n\n编辑器行内写法：`$a^2+b^2=c^2$` 或 `\\(a^2+b^2=c^2\\)`。独立公式用 `$$...$$`。代码里的标记应保持原样。",
+    "<r><p><STRONG><s>**</s>从平方和开始<e>**</e></STRONG></p>\n\n<p>直角三角形的两条直角边是 <IMATH><s>[imath]</s>a=3<e>[/imath]</e></IMATH>、<IMATH><s>[imath]</s>b=4<e>[/imath]</e></IMATH>，斜边是 <IMATH><s>[imath]</s>c=5<e>[/imath]</e></IMATH>。</p>\n\n<p><MATH><s>[math]</s>c=\\sqrt{a^2+b^2}=\\sqrt{9+16}=5<e>[/math]</e></MATH></p>\n\n<p>编辑器行内写法：<C><s>`</s>$a^2+b^2=c^2$<e>`</e></C> 或 <C><s>`</s>\\(a^2+b^2=c^2\\)<e>`</e></C>。独立公式用 <C><s>`</s>$$...$$<e>`</e></C>。代码里的标记应保持原样。</p></r>",
+    3,
+    1
+  ],
+  [
+    "引用、列表和分式",
+    "> 如果分子分母同时除以 [imath]n[/imath]，极限会更直观吗？\n\n1. 令 [imath]n>0[/imath]，先把最高次项提出来。\n2. 再令 [imath]n\\to\\infty[/imath]。\n\n[math]\\lim_{n\\to\\infty}\\frac{2n+1}{3n-1}=\\lim_{n\\to\\infty}\\frac{2+1/n}{3-1/n}=\\frac{2}{3}[/math]",
+    "<r><QUOTE><i>&gt; </i><p>如果分子分母同时除以 <IMATH><s>[imath]</s>n<e>[/imath]</e></IMATH>，极限会更直观吗？</p></QUOTE>\n\n<LIST type=\"decimal\"><LI><s>1. </s>令 <IMATH><s>[imath]</s>n&gt;0<e>[/imath]</e></IMATH>，先把最高次项提出来。</LI>\n<LI><s>2. </s>再令 <IMATH><s>[imath]</s>n\\to\\infty<e>[/imath]</e></IMATH>。</LI></LIST>\n\n<p><MATH><s>[math]</s>\\lim_{n\\to\\infty}\\frac{2n+1}{3n-1}=\\lim_{n\\to\\infty}\\frac{2+1/n}{3-1/n}=\\frac{2}{3}<e>[/math]</e></MATH></p></r>",
+    3,
+    1
+  ],
+  [
+    "多行推导与矩阵",
+    "**换个角度看旋转**\n\n[math]R=\\begin{pmatrix}0&-1\\\\1&0\\end{pmatrix}[/math]\n\n对向量 [imath]v=(2,1)^T[/imath] 连续旋转两次：\n\n[math]\\begin{aligned}Rv&=(-1,2)^T\\\\R^2v&=(-2,-1)^T=-v\\end{aligned}[/math]",
+    "<r><p><STRONG><s>**</s>换个角度看旋转<e>**</e></STRONG></p>\n\n<p><MATH><s>[math]</s>R=\\begin{pmatrix}0&amp;-1\\\\1&amp;0\\end{pmatrix}<e>[/math]</e></MATH></p>\n\n<p>对向量 <IMATH><s>[imath]</s>v=(2,1)^T<e>[/imath]</e></IMATH> 连续旋转两次：</p>\n\n<p><MATH><s>[math]</s>\\begin{aligned}Rv&amp;=(-1,2)^T\\\\R^2v&amp;=(-2,-1)^T=-v\\end{aligned}<e>[/math]</e></MATH></p></r>",
+    1,
+    2
+  ],
+  [
+    "公式与代码",
+    "下面这段程序计算 [imath]\\sum_{k=1}^n k[/imath]。\n\n```js\nconst sum = n => n * (n + 1) / 2;\nconsole.log(sum(10)); // 55\n```\n\n[math]\\sum_{k=1}^{10}k=\\frac{10\\cdot11}{2}=55[/math]\n\n反例：`$x$`、`$$x$$`、`$HOME` 都应该显示为代码。",
+    "<r><p>下面这段程序计算 <IMATH><s>[imath]</s>\\sum_{k=1}^n k<e>[/imath]</e></IMATH>。</p>\n\n<CODE lang=\"js\"><s>```js</s><i>\n</i>const sum = n =&gt; n * (n + 1) / 2;\nconsole.log(sum(10)); // 55<i>\n</i><e>```</e></CODE>\n\n<p><MATH><s>[math]</s>\\sum_{k=1}^{10}k=\\frac{10\\cdot11}{2}=55<e>[/math]</e></MATH></p>\n\n<p>反例：<C><s>`</s>$x$<e>`</e></C>、<C><s>`</s>$$x$$<e>`</e></C>、<C><s>`</s>$HOME<e>`</e></C> 都应该显示为代码。</p></r>",
+    1,
+    1
+  ],
+  [
+    "只有独立公式",
+    "[math]\\int_0^1 x^2\\,dx=\\left[\\frac{x^3}{3}\\right]_0^1=\\frac{1}{3}[/math]",
+    "<r><p><MATH><s>[math]</s>\\int_0^1 x^2\\,dx=\\left[\\frac{x^3}{3}\\right]_0^1=\\frac{1}{3}<e>[/math]</e></MATH></p></r>",
+    0,
+    1
+  ],
+  [
+    "只有行内公式",
+    "若 [imath]x=2[/imath]，则 [imath]x^3=8[/imath]。普通文字里的价格 $5 不应被转换。",
+    "<r><p>若 <IMATH><s>[imath]</s>x=2<e>[/imath]</e></IMATH>，则 <IMATH><s>[imath]</s>x^3=8<e>[/imath]</e></IMATH>。普通文字里的价格 $5 不应被转换。</p></r>",
+    2,
+    0
+  ]
+]
