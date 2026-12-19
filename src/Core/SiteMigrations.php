@@ -21,13 +21,13 @@ final class SiteMigrations
 
     // Both startup and migration use the same database-scoped advisory lock.
     // It cannot stop an older release. Drain all writers before --offline.
-    private function exclusive(callable $work): void
+    private function exclusive(callable $work, int $waitSeconds = 0): void
     {
         if ($this->db->getDriverName() !== 'mysql') {
             throw new RuntimeException('Site migrations require MySQL');
         }
         $key = hash('sha256', 'site-migrate:'.$this->db->getDatabaseName());
-        if ((int) $this->db->selectOne('SELECT GET_LOCK(?, 0) AS acquired', [$key], false)->acquired !== 1) {
+        if ((int) $this->db->selectOne('SELECT GET_LOCK(?, ?) AS acquired', [$key, $waitSeconds], false)->acquired !== 1) {
             throw new RuntimeException('Site migration lock busy');
         }
         // A transparent reconnect would lose the session lock mid-DDL.
@@ -43,7 +43,7 @@ final class SiteMigrations
 
     public function check(): void
     {
-        $this->exclusive(fn () => $this->assertReady());
+        $this->exclusive(fn () => $this->assertReady(), waitSeconds: 5);
     }
 
     public function migrate(bool $fresh, callable $official): void

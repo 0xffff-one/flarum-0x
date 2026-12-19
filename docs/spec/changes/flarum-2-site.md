@@ -10,7 +10,7 @@
 
 - **L1 · 配置与官方 Extender**：根 `extend.php` 与 `resources/extend.php` 承接声明式配置装配（磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、Emoji CDN、前端样式与 head 注入）。
 - **L2 · 站点代码（根级注册 + 启动期校验 + 运行时验证）**：放在仓根 `src/{Asset,Feature,Security,Core}/` 并通过根 `extend.php` 注册。已安装站点的根 extender 在扩展 extender 之后、应用 boot 之前执行，但扩展 `ServiceProvider::register()/boot()` 与未安装态仍有边界，因此关键覆盖须做启动期绑定检查与运行时真实链路验证，关键扩展缺失或绑定失效须显式报错。
-  - 当前按批次迁回 L2 的 3 个候选（`candidate`）：`CORE-04`（`flarum-pusher`、`flarum-subscriptions`）、`FEATURE-03`（`fof-upload`）；
+  - 待验证的 L2 候选（`candidate`）仅余 `FEATURE-03`（`fof-upload`）。
   - 站点自有迁移由独立站点迁移执行器与 `site_migrations` 独立账本管理（仓根 `migrations/{pre-core,post}/`，`Dockerfile` 显式打包），不冒充 core 的 `extension=NULL`，不向 `vendor/*/migrations/` 塞文件。
 - **L3 · 最小 Vendor Patch**：由 [`patches/manifest.json`](../../../patches/manifest.json) 按 `candidate` / `verified` / `retained` 三态维护。补丁数量作为维护成本指标，不作为牺牲并发或安全确定性的独立上线目标；当前明确 `retained` 的最小补丁包括 `CORE-02`（核心发帖事务 + 暂留的 5 行 `flarum-tags` 锁）以及待全路径零外连验证前暂留的 `SEC-02`（`flarum-core-avatar-public-only`）。
 - **L4 · 第三方托管 Fork**：`packages/<vendor>/*` 仅保留无 2.x 官方版的 3 个扩展（Passkey、Diff、MathRen），各带 `UPSTREAM.md` 标明来源、改动与退场条件；2.0 生产切换稳定后清理 1.x `js/dist/`、`flarum-webpack-config@2` 与 `extend.php` 版本分支，结束双轨构建。
@@ -18,7 +18,7 @@
 
 ## ADDED
 
-- **CORE-04** `[目标载体：L2 站点代码（candidate）]` 订阅首条未读按上一条留存楼号至当前楼号的半开区间判断，覆盖 `Posted` 与 `PostWasApproved` 两条入口，避免删尾帖、隐藏帖、待审批帖或事件帖留空号后漏通知；不扩大旧帖审批范围，连续回复保持去重，且重复投递或切换队列不得令 `NotificationSyncer` 误将历史提醒标为删除。Pusher 广播和通知派发延后到数据库提交后执行，明确区分 `connect_timeout` 与 `timeout`，网络传输失败仅记异常类型、不阻断或回滚发帖/回复，异步队列任务保留原有重试策略，不吞掉数据库、权限或程序错误。回滚使用匹配原镜像和快照，切换前排空旧队列并重启 worker。
+- **CORE-04** `[目标载体：L2 站点代码]` 订阅首条未读按上一条留存楼号至当前楼号的半开区间判断，覆盖 `Posted` 与 `PostWasApproved` 两条入口，避免删尾帖、隐藏帖、待审批帖或事件帖留空号后漏通知；不扩大旧帖审批范围，连续回复保持去重，且重复投递或切换队列不得令 `NotificationSyncer` 误将历史提醒标为删除。Pusher 广播和通知派发延后到数据库提交后执行，连接超时为 1 秒，请求总超时为 2 秒，网络传输失败仅记异常类型、不阻断或回滚发帖/回复，异步队列任务保留原有重试策略，不吞掉数据库、权限或程序错误。回滚使用匹配原镜像和快照，切换前排空旧队列并重启 worker。旧任务按原序列化类名执行，回滚时须隔离新类名的任务。
 - **OPS-04** `[目标载体：发布流水线层]` 新增隔离的 PR 验证：只读、无发布凭据，不推镜像、不发 dispatch。单独验证候选提交的安装、镜像、迁移、回退和下列场景；逐 ID 附脱敏结果。独立评审后按[维护流程](../../../AGENTS.md)在 PR 内核销差异，不以构建成功代替批准。
 
 ## MODIFIED
@@ -75,3 +75,4 @@
     在启用 MathRen、Markdown 和 BBCode 的隔离站根目录运行 `php tests/site-php/mathren-legacy.php < tests/site-php/mathren-legacy.json`。六组合成正文须重现 1.8.23 的 XML，旧 XML 渲染后行内和块级数量须匹配。另在浏览器复核矩阵与分式、代码和金额原样保留。编辑器单美元别名须按迁移设置单测，API 用显式标签。
 11. CORE-02 / CORE-03：覆盖空库安装、真实副本升级、建列成功但回填中断后的重跑、以及站点 `post` 迁移未完成时拒绝启动。删除尾帖后迁移，首条新回复必须高于旧索引和已读楼号。通过真实容器派发验证阈值前后、255 上限、豁免组与隐藏不计数规则；并发回复及事件帖无重号。多位作者并发在同一标签开帖无死锁，核对成功数、首帖与标签讨论数。RR 事务已建立旧快照时，另一连接通过 PHP Post model 提交高号帖子，旧事务随后回复仍按计数列协议取得下一楼号。注入 creating veto 和插入失败，均不得遗留帖子或增加 allocated_number；外层回滚不得留下帖子或计数。干净安装存在并正确回填 allocated_number、无触发器；离线导入后回填再恢复写入。首帖失败不留空讨论，旧 queued message 仍经 PHP model 写计数列，不重复写帖、计数或推送。
 12. CORE-04：通过真实容器绑定与事件派发验证 `Posted` 与 `PostWasApproved` 跳号后首条通知、连续回复去重、已读后再提醒，以及重复消费历史任务时既有已读提醒不被 `NotificationSyncer` 误标删除。Pusher 不可达时开帖和回复仍成功、区分连接超时与总超时，站内通知可读，事务回滚不广播，数据库/权限异常不被吞掉。回滚使用匹配的原镜像和快照。
+    在同一条 107 楼已读记录上分别执行上游与站点任务，每轮回滚后再对照。上游按当前收件人撤回已不在名单中的提醒。站点任务只补发缺失提醒，保留既有记录的已读和删除状态。隐藏、删除及恢复仍由独立监听器处理。核验步骤见 [订阅回归](../../../tests/image/subscriptions.php)。

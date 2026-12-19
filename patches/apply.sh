@@ -8,8 +8,6 @@ require_version() {
 }
 require_version flarum/core v2.0.2
 require_version flarum/tags v2.0.2
-require_version flarum/subscriptions v2.0.1
-require_version flarum/pusher v2.0.0
 require_version fof/upload 2.1.2
 sha256sum -c ../patches/upstream.sha256
 apply() {
@@ -17,8 +15,6 @@ apply() {
 }
 apply flarum/core flarum-core-2.0.2-posting
 apply flarum/tags flarum-tags-2.0.2
-apply flarum/subscriptions flarum-subscriptions-2.0.1
-apply flarum/pusher flarum-pusher-2.0.0
 apply flarum/core flarum-core-2.0.2-avatar-public-only
 apply fof/upload fof-upload-2.1.2
 sha256sum -c ../patches/patched.sha256

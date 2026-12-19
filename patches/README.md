@@ -28,7 +28,7 @@ The three `dev-main` aliases mirror the committed `packages/` directories, not r
 
 ## 站点迁移
 
-仅在隔离副本或已批准的停写窗口操作。先备份数据库、停掉 HTTP、队列、定时任务和其他写入方。`--offline` 表示操作方已确认停写，MySQL 命名锁只协调迁移与启动检查，无法暂停旧进程。
+仅在隔离副本或已批准的停写窗口操作。先备份数据库、停掉 HTTP、队列、定时任务和其他写入方。`--offline` 表示操作方已确认停写，MySQL 命名锁只协调迁移与启动检查，无法暂停旧进程。 迁移遇锁立即失败，启动检查最长等待 5 秒，超时仍拒绝启动。
 
 - 升级时以应用身份运行 `/start-app.sh site-migrate --offline`。同一连接持锁完成旧楼号回填、官方迁移和审批列初始化。直接运行未带停写确认的 `php flarum migrate` 或通过网页升级会被拒绝。
 - 新站先用官方 `php flarum install` 安装核心，再在首次写入前运行 `/start-app.sh site-migrate --offline --fresh`。该模式要求目标核心版本和空的讨论、帖子、阅读记录表。

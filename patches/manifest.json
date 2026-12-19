@@ -49,28 +49,6 @@
       "verification": "bash tests/image/smoke.sh && SEC-02 full-path zero-egress avatar test"
     },
     {
-      "file": "flarum-pusher-2.0.0.patch",
-      "package": "flarum/pusher",
-      "version": "v2.0.0",
-      "spec_ids": ["CORE-04"],
-      "disposition": "candidate",
-      "why_not_extender": "Candidate L2 replacement via container overrides on Pusher, PusherNotificationDriver, and Listener\\PushNewPost; pending real event-dispatch runtime and timeout split verification.",
-      "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once Batch C real-dispatch broadcast, rollback, and outage tests pass.",
-      "verification": "bash tests/image/smoke.sh && real-dispatch Pusher outage / rollback / Redis notification suite"
-    },
-    {
-      "file": "flarum-subscriptions-2.0.1.patch",
-      "package": "flarum/subscriptions",
-      "version": "v2.0.1",
-      "spec_ids": ["CORE-04"],
-      "disposition": "candidate",
-      "why_not_extender": "Candidate L2 replacement via container binding on SendNotificationWhenReplyIsPosted dispatching a gap-aware Job; pending Posted/PostWasApproved, queue compat, and NotificationSyncer history regression checks.",
-      "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once Batch C gap-notification and NotificationSyncer history regression checks pass.",
-      "verification": "bash tests/image/smoke.sh && post-number gap (103->107->108) and history preservation suite"
-    },
-    {
       "file": "fof-upload-2.1.2.patch",
       "package": "fof/upload",
       "version": "2.1.2",

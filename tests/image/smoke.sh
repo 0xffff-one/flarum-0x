@@ -2,6 +2,7 @@
 # Local images only. Never attach a site volume or publish ports.
 set -euo pipefail
 image=$(docker image inspect --format '{{.Id}}' "${1:?local image required}")
+docker run --rm -i --network none "$image" sh -ec "cd vendor && sha256sum -c -" < "$(dirname "$0")/upstream-notifications.sha256"
 name=forum-test-$(openssl rand -hex 8)
 db=$name-db
 secret=$(openssl rand -hex 24)
@@ -115,6 +116,19 @@ reply() {
     post posts "{\"data\":{\"type\":\"posts\",\"attributes\":{\"content\":\"Reply $1\"},\"relationships\":{\"discussion\":{\"data\":{\"type\":\"discussions\",\"id\":\"1\"}}}}}"
 }
 post discussions '{"data":{"type":"discussions","attributes":{"title":"Smoke topic","content":"First post"}}}'
+# Simulate Supervisor starting the three roles under a briefly held lock.
+startup_check() { app /start-app.sh site-check; }
+lock="sha2('site-migrate:forum',256)"
+sql "select get_lock($lock,0), sleep(3)" >/dev/null &
+holder=$!
+for i in {1..50}; do
+    [[ $(sql "select is_free_lock($lock)") == 0 ]] && break
+    sleep 0.1
+done
+[[ $(sql "select is_free_lock($lock)") == 0 ]]
+for round in {1..3}; do parallel_four startup_check; done
+wait "$holder"
+echo '12 concurrent startup checks passed including short lock contention'
 parallel_four reply
 [[ $(sql 'select group_concat(number order by number) from test_posts where discussion_id=1') == 1,2,3,4,5 ]]
 [[ $(sql 'select allocated_number from test_discussions where id=1') == 5 ]]
@@ -212,9 +226,10 @@ update test_discussion_user set last_read_post_number=109 where user_id=90"
 reply 110
 [[ $(alerts) == 1 ]]
 [[ $(sql 'select count(*) from test_posts where discussion_id=1 and number=110') == 1 ]]
+[[ $(app grep -Fc "Pusher delivery failed: Pusher\\ApiErrorException" /data/flarum/storage/logs/fpm.log) -ge 3 ]]
 echo 'Pusher outage: topic, reply and in-app notification committed'
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/broadcast.php"
-app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->disable("flarum-pusher");'
+docker exec -i -u www-data "$name" php < "$(dirname "$0")/subscriptions.php"
 # Only the disposable volume is changed here. Start a new CLI process after switching drivers.
 docker exec "$name" php -r '
     $config = require "config.php";
@@ -222,6 +237,29 @@ docker exec "$name" php -r '
     file_put_contents("config.php", "<?php return ".var_export($config,true).";");
 '
 app php flarum info | grep -Ei 'queue driver|session driver'
+# The upstream Pusher job must reach Redis only after commit, then remain retryable.
+app php -r '
+    $c = (require "site.php")->bootApp()->getContainer();
+    $c->make("queue.routes")->set(Flarum\Pusher\SendPusherNotificationsJob::class, "push-test");
+    $q = $c->make(Illuminate\Contracts\Queue\Queue::class);
+    $post = Flarum\Post\CommentPost::where("discussion_id", 1)->where("number", 110)->firstOrFail();
+    $driver = Flarum\Notification\NotificationSyncer::getNotificationDrivers()["pusher"];
+    $db = $post->getConnection();
+    foreach ([false, true] as $commit) {
+        $db->beginTransaction();
+        $driver->send(new Flarum\Subscriptions\Notification\NewPostBlueprint($post), [Flarum\User\User::findOrFail(90)]);
+        if ($q->size("push-test") !== 0) exit(1);
+        $commit ? $db->commit() : $db->rollBack();
+    }
+    if ($q->size("push-test") !== 1) exit(1);'
+app php flarum queue:work --queue=push-test --once --tries=2 --backoff=0 --timeout=30 > /dev/null
+app php -r '
+    $c = (require "site.php")->bootApp()->getContainer();
+    $job = $c->make(Illuminate\Contracts\Queue\Queue::class)->pop("push-test");
+    if (!$job || $job->attempts() !== 2 || $job->resolveName() !== Flarum\Pusher\SendPusherNotificationsJob::class) exit(1);
+    $job->delete();'
+echo 'Redis Pusher rollback, commit and second attempt verified'
+app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->disable("flarum-pusher");'
 app php -r '
     $container = (require "site.php")->bootApp()->getContainer();
     $cache = $container->make(Illuminate\Contracts\Cache\Repository::class);
@@ -328,7 +366,9 @@ app php -r '
     $c = (require "site.php")->bootApp()->getContainer();
     $post = Flarum\Post\CommentPost::where("discussion_id", 1)->where("number", 107)->firstOrFail();
     $queue = $c->make(Illuminate\Contracts\Queue\Queue::class);
-    $queue->push(new Flarum\Subscriptions\Job\SendReplyNotification($post, 107), "", "notify-test");
+    $c->make("queue.routes")->set(Flarum\Subscriptions\Job\SendReplyNotification::class, "notify-test");
+    $post->discussion->last_post_number = 107;
+    $c->make(Flarum\Subscriptions\Listener\SendNotificationWhenReplyIsPosted::class)->handle(new Flarum\Post\Event\Posted($post));
     if ($queue->size("notify-test") !== 1) exit(1);'
 queued_alerts() {
     sql "select count(*) from test_notifications where user_id=94 and type='newPost' and subject_id=1 and is_deleted=0 and json_extract(data,'$.postNumber')=107"
@@ -338,4 +378,5 @@ app php flarum queue:work --queue=notify-test --once --tries=1 --timeout=30 --ve
 # The subscription job enqueues the alert on the normal queue.
 app php flarum queue:work --stop-when-empty --max-jobs=100 --sleep=0 --tries=1 --timeout=30 --verbose
 [[ $(queued_alerts) == 1 ]]
-echo 'Delayed gap notification consumed via Redis'
+[[ $(sql "select count(*) from test_notifications where user_id=90 and type='newPost' and subject_id=1 and is_deleted=0 and read_at is not null and json_extract(data,'$.postNumber')=107") == 1 ]]
+echo "Redis delayed gap notification delivered, earlier read alert preserved"
