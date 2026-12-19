@@ -8,7 +8,7 @@
 
 本次 2.0 升级沿用官方出口优先原则，将“行为契约（本页）”与“实现载体”解耦，所有 ID 均使用[现状](../site-customizations.md)声明的 5 组固定前缀（`ASSET` / `FEATURE` / `SEC` / `CORE` / `OPS`）：
 
-- **L1 · 配置与官方 Extender**：根 `extend.php` 与 `resources/extend.php` 承接声明式配置装配（磁盘与 CDN URL、Redis、Sitemap 排除、Emoji CDN、前端样式与 head 注入）。
+- **L1 · 配置与官方 Extender**：根 `extend.php` 与 `resources/extend.php` 承接声明式配置装配（磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、Emoji CDN、前端样式与 head 注入）。
 - **L2 · 站点代码（无条件加载）**：放在仓根 `src/{Asset,Feature,Security,Core}/` 并通过根 `extend.php` 无条件注册（Flarum 2 在所有已启用扩展之后、ServiceProvider boot 之前执行根 `extend.php`，因此既保证覆盖顺序确定，又避免可开关扩展在升级漏启或后台误关时静默失效）。合入 `main` 前将 6 个可迁 patch 全部迁回 L2：
   - `SEC-02`（头像远程导入拦截：`RegistrationToken` 模型事件）；
   - `FEATURE-03`（Upload S3 前缀、空 alt、禁 SVG：DI 覆写 `Manager`、`MarkdownImageTemplate`、`FileRepository`）；
@@ -17,8 +17,8 @@
   - `CORE-04`（Pusher 超时/异常隔离/提交后派发 + Subscriptions 跳号监听：DI 覆写 `Pusher`、`PusherNotificationDriver`、`PushNewPost`、`SendNotificationWhenReplyIsPosted`）。
   站点自有迁移放在仓根 `migrations/`（`pre-core/` 与 `post/`），不向 `vendor/*/migrations/` 塞文件。
 - **L3 · 最小 Vendor Patch**：仅保留无官方 hook 的核心发帖事务补丁（`CORE-02`），由 [`patches/manifest.json`](../../../patches/manifest.json) 登记维护。
-- **L4 · 第三方托管 Fork**：`packages/<vendor>/*` 仅保留无 2.x 官方版的 3 个扩展（Passkey、Diff、MathRen），各带 `UPSTREAM.md` 标明退场条件。
-- **部署与容器层**：承接镜像构建、Nginx 反代与发布门禁；后续媒体处理（如 imgproxy）在 2.0 稳定后归此层与主站同域统一反代收敛。
+- **L4 · 第三方托管 Fork**：`packages/<vendor>/*` 仅保留无 2.x 官方版的 3 个扩展（Passkey、Diff、MathRen），各带 `UPSTREAM.md` 标明来源、改动与退场条件；2.0 生产切换稳定后清理 1.x `js/dist/`、`flarum-webpack-config@2` 与 `extend.php` 版本分支，结束双轨构建。
+- **部署与容器层**：承接镜像构建、Nginx 反代、PHP 运行期按需编译预热与发布门禁；后续媒体处理（如 imgproxy）在 2.0 稳定后归此层与主站同域统一反代收敛。
 
 ## ADDED
 
@@ -27,17 +27,17 @@
 
 ## MODIFIED
 
-- **ASSET-02** `[目标载体：L1/L2 站点代码]` 适配 `DiskS3Driver` 与目标文件系统，保留 CDN 回退、本地根和旧对象键，不批量改写历史链接。
+- **ASSET-02** `[目标载体：L1/L2 站点代码]` 适配 `DiskS3Driver` 与目标文件系统，保留 CDN 回退、本地根和旧对象键，不批量改写历史链接。`flarum-assets` 磁盘必须显式声明公开文件/目录权限（如 `visibility` / `directory_visibility` 对应 `0644`/`0755`），避免运行期 PHP `JsDirectoryCompiler` / `RecompileFrontendAssets` 创建 `0700` 子目录导致 Nginx 403。配置独立 `cdnUrl` 时，除单体资源外，须一并覆盖 Flarum 2 的懒加载 JS chunk（`assets/js/*`）与 `xslt-polyfill/dist/xslt-wasm.js` 的跨源与缓存回源。
 - **ASSET-03** `[目标载体：L2 站点代码（后续向部署反代层收敛）]` 重做图片尺寸格式化和探测任务接口，保留原图、签名代理与白名单；失败缓存不参与计算，尺寸不可用则省略，去掉伪后缀并验分享图。
 - **ASSET-04** `[目标载体：L1/L2 前端扩展层]` 保留显示与取色的匿名跨域一致性；检查目标 User 模型和 avatar helper，原生满足则不补丁，避免重复参数或破坏签名。
-- **ASSET-05** `[目标载体：部署与构建层]` 按前后台实际引用交付包内 `js/dist`。改源码须锁工具链、重建对应包和类型，核对镜像内资源及浏览器实际加载版本。
-- **ASSET-06** `[目标载体：L1/L2 前端扩展层]` 按 2.x `flarum.reg` 注册机制重接扩展与尾部脚本，保留加载及失败提示，去掉旧 Blade 定时补丁。
+- **ASSET-05** `[目标载体：部署与构建层 + PHP 按需编译]` 生产镜像不安装 Node 也不在容器内跑 Webpack，消费锁定提交的 `js/dist*` 产物。明确区分 `php flarum assets:publish`（仅复制字体、XSLT polyfill 与扩展静态目录）与运行期 PHP 按需编译（`RecompileFrontendAssets` + `JsDirectoryCompiler` 生成 `forum.js`、`forum.css`、`public/assets/js/*` 与 `rev-manifest`）。迁移后、开放流量前除发布静态资源外，须完成一次内网首屏预热以触发就地编译并核实静态资产 200 可读，不依赖事后 `chmod` 兜底。
+- **ASSET-06** `[目标载体：L1/L2 前端扩展层]` 按 2.x `flarum.reg` 注册机制重接扩展与尾部脚本，保留加载及失败提示，去掉旧 Blade 定时补丁；所有挂载 Flarum 2 懒加载核心组件（如 `UserSecurityPage`、`LogInModal`、`DiscussionComposer` 等）的扩展必须通过 `flarum.reg.onLoad` 延迟挂载，禁止冷启动同步访问未加载模块的 `prototype`。
 - **FEATURE-01** `[目标载体：L1 扩展层]` 在 `extend.php` 迁移保存监听与限流，先验证旧链接和中日韩文字路由，兼容才沿用空 slug。仅比较作者十分钟内最后一条评论，跳过事件帖；读取已反解析的内容，不重复 unparse，尊重 postWithoutThrottle。
-- **FEATURE-02** `[目标载体：L1/L2 前端扩展层]` 重接 LESS、可信 head 配置与原图预览，改用目标前端生命周期，保留排除项。仅包装 HTTP(S) 图片，插件动态加载失败时仍可打开原图。采用一次性文档委托，不为单个组件保留事件监听。
+- **FEATURE-02** `[目标载体：L1/L2 前端扩展层]` 重接 LESS、可信 head 配置与原图预览，改用 `Extend\Frontend('forum')->js(...)` 进入 `JsCompiler` 管线并使用 `flarum.reg.onLoad`，保留排除项。仅包装 HTTP(S) 图片，采用一次性文档委托，不为单个组件保留事件监听。显式登记当前外站前端依赖（Fancybox 3.5.7 via `cdnjs`），外站不可达时退回直接打开原图，不阻断阅读。
 - **FEATURE-03** `[目标载体：L2 站点代码]` 保持三项站点行为：S3 上传适配器支持配置 `fof_upload_prefix`、Markdown 图片模板输出空替代文本 `![](URL)`、在任何适配器落盘前按 MIME 类型与 XML 根元素拒绝 SVG（含伪装内容）而不扩大其他文件类型的禁传范围。通过容器绑定覆写实现，不维护 vendor diff。
-- **FEATURE-04** `[目标载体：L4 托管 Fork]` 适配托管 Passkey，保留凭据、用户绑定、RP ID 和来源约束；挑战单次消费，保留备用登录。管理端优先使用 2.x registry，1.8 回退到 extensionData。重建两套资源，移除 bundlewatch 和旧类型覆盖率工具，保留类型检查。
-- **FEATURE-05** `[目标载体：L4 托管 Fork]` 适配托管 Diff，保留修订、归档及作者关系；列表、序列化和回滚同时检查原帖可见性与操作权限。
-- **FEATURE-06** `[目标载体：L4 托管 Fork + L2 渲染兼容]` 适配托管 MathRen 的格式化器和前端包，保留历史标记和别名，不改写正文；渲染前通过站点扩展对历史畸形 XML 做无损只读修复。
+- **FEATURE-04** `[目标载体：L4 托管 Fork]` 适配托管 Passkey，保留凭据、用户绑定、RP ID 和来源约束；挑战单次消费，保留备用登录。管理端优先使用 2.x registry，1.8 回退到 extensionData；论坛端 `add_passkey_settings` 改为通过 `flarum.reg.onLoad` 挂载懒加载的 `UserSecurityPage`，消除冷启动 `prototype` 异常。重建产物并保留类型检查；2.0 稳定后移除 1.x `js/dist/` 与 v2 构建链。
+- **FEATURE-05** `[目标载体：L4 托管 Fork]` 适配托管 Diff，保留修订、归档及作者关系；列表、序列化和回滚同时检查原帖可见性与操作权限。补齐 `UPSTREAM.md` 登记来源、差异与退场条件；2.0 稳定后移除 1.x `js/dist/` 与 v2 构建链。
+- **FEATURE-06** `[目标载体：L4 托管 Fork + L2 渲染兼容]` 适配托管 MathRen 的格式化器和前端包，保留历史标记和别名，不改写正文；渲染前通过站点扩展对历史畸形 XML 做无损只读修复。补齐 `UPSTREAM.md` 并清理旧 `PATCHES.txt`；显式登记当前外站前端依赖（KaTeX via `cdnjs`、asciimath2tex via `unpkg`）及失效回退预期；核实与 `flarum/mentions` 2.x 的选中公式引用按钮。2.0 稳定后移除 1.x `js/dist/` 与 v2 构建链。
 - **FEATURE-07** `[目标载体：上游扩展]` 从 askvortsov PWA 转为 FoF PWA。首次运行目标 CLI 前离线映射并核对原 VAPID 密钥对，缺失或冲突即停，不自动生成。保留订阅与用户绑定，endpoint 逐字节区分大小写；仅明确过期的精确匹配记录可因投递失败删除，禁止批量清订阅。
 - **SEC-01** `[目标载体：上游默认 + 部署反代层]` 以 `REMOTE_ADDR` 为准；只在直接对端可信且边缘已清洗转发链时提取经验证的客户端地址，否则保留对端。历史 IP 原值无损保留，展示时兼容旧链，禁止截断回写。
 - **SEC-02** `[目标载体：L2 站点代码]` 头像远程导入必须限制公网地址：仅 HTTP(S)，校验每次解析、重定向与实际连接地址并叠加出站限制；在传输层能保证固定解析与有界请求前，通过 `RegistrationToken` 模型事件剥离第三方注册的远程头像及高分辨率变体属性，保留本地上传。
@@ -46,12 +46,12 @@
 - **CORE-02** `[目标载体：L3 最小 Vendor Patch（核心）+ L2 标签加锁 + 根 migrations/pre-core/]` 讨论与回帖创建在事务内按“用户 → 讨论”顺序加锁，并在权限校验后、关联写入前按 ID 锁定涉及标签以避免外键共享锁升级死锁。帖子插入在同一事务内锁定讨论行，按 `allocated_number + 1` 分配并推进计数列；插入被 veto 或失败时回滚计数且不遗留空讨论。阅读状态更新保持原子 upsert 与加锁读取。停写迁移须在核心删除旧 `post_number_index` 之前，按已有计数、旧索引、现存楼号、末帖号和已读楼号的最大值回填 `allocated_number`，不创建触发器；迁移本身归仓根 `migrations/pre-core/`，移出 `vendor/flarum/core/migrations/`。直接 SQL 导入仅允许离线执行并在恢复写入前完整回填。队列任务与事件帖均沿用 PHP Post model 路径，删除尾帖不复用已分配楼号。Status 仍 Proposed，合并前须独立评审并复验。
 - **CORE-03** `[目标载体：L2 站点代码 + 根 migrations/post/]` 从 Clark 转为 FoF 首帖审核；迁移计数、阈值、待审状态及分区豁免，保留隐藏不计数规则。审核计数必须具备并发幂等性（单帖仅计数一次、原子声明与递增同事务），新增字段由仓根 `migrations/post/` 管理，不向 `vendor/` 塞入迁移文件。
 - **OPS-01** `[目标载体：L1 扩展层 + 部署层]` 核对目标适配器、配置键和队列命令。按 `extend.php` 配置分别验缓存、会话、队列，隔离版本命名空间，排空旧任务，明确会话失效策略。
-- **OPS-02** `[目标载体：部署与容器层]` 重做 `Dockerfile` 与 `build/` 启动脚本，严格检查 PHP 平台和扩展。限制写入目录，队列、调度与 Web 使用兼容的非特权身份，迁移不随进程启动。
+- **OPS-02** `[目标载体：部署与容器层]` 重做 `Dockerfile` 与 `build/` 启动脚本，严格检查 PHP 平台和扩展。限制写入目录，队列、调度与 Web 使用兼容的非特权身份，迁移不随进程启动。Web 进程运行期按需编译产出的资产目录须与 Nginx 读取权限兼容，不依赖手工补 `chmod`。
 - **OPS-03** `[目标载体：发布流水线层]` 任何合并前先隔离 `build-image.yml` 的旧发布链。合并后按实际合并提交构建不可变候选，复验并记录提交与镜像摘要对应关系；仅在批准窗口由授权人手动晋级同一摘要。摘要或提交变化须重新验证审批。
 
 ## REMOVED
 
-- **ASSET-01** 删除 Composer 两处 vendor sed；Pusher 已打包客户端，Emoji 改走 `flarum-emoji.cdn` 官方配置模板。
+- **ASSET-01** 删除 Composer 两处 vendor sed；Pusher 已打包客户端，Emoji 改走 `flarum-emoji.cdn` 官方配置模板。其余外站前端资源依赖统一登记在 `FEATURE-02` 与 `FEATURE-06`，不再通过安装期脚本改写 `vendor/`。
 - **SEC-03** 删除 Sitemap Provider 补丁，通过 Sitemap 3.1.0 官方 `removeResource` Extender 排除用户，不依赖后台默认值。Nginx 同时转发索引和编号分页，重建缓存并逐页检查 XML。
 - ASSET-05 / OPS-02：去掉根目录 dist-core 复制依赖和忽略平台要求的安装参数；仅在上游已修复且测试通过后移除对应 PHP 补丁。
 - OPS-03：移除 main 和手动构建对 latest 的写入及自动生产 dispatch；禁止从 PR 发布。
@@ -59,22 +59,22 @@
 ## 迁移与回滚
 
 1. 先用隔离副本演练升级路径及恢复。切换前停写、排空队列、停调度与旧进程，保存旧摘要及同一时点的数据库、配置、资产和对象快照；核对可恢复性、扩展顺序和授权。
-2. 在批准窗口用已验证摘要离线执行 `php flarum migrate`，核对数据与授权，仅失效隔离命名空间内的目标缓存键，禁止 Redis FLUSHDB / FLUSHALL 及可能全清的命令。升级和回滚均在最后一次 CLI 后移走 `storage/locale` 生成文件，重建资产后分角色启动；只读验收通过再开放写入。
+2. 在批准窗口用已验证摘要离线执行 `php flarum migrate`，核对数据与授权，仅失效隔离命名空间内的目标缓存键，禁止 Redis FLUSHDB / FLUSHALL 及可能全清的命令。升级和回滚均在最后一次 CLI 后移走 `storage/locale` 生成文件，执行 `publish-assets`，分角色启动后先通过内网首屏预热触发 `RecompileFrontendAssets` 生成 JS/CSS/chunk 并核实 `public/assets/js/*` 与 `xslt-polyfill` 静态 200；只读验收通过再开放写入。
 3. 迁移失败、越权、资源异常或任务积压时保持停写，停新进程，整套恢复快照与旧摘要，隔离新任务，复测后重开。不靠降级镜像或卸载扩展回退；已产生新写入则先冻结并对账，禁止覆盖。
 
 ## Verification Scenarios
 
-1. CORE-01 / OPS-02：干净安装和升级副本均能打开前后台空参数路由；缺平台依赖、补丁失配或跨身份写入失败则阻断。
+1. CORE-01 / OPS-02：干净安装和升级副本均能打开前后台空参数路由；缺平台依赖、补丁失配或跨身份写入失败则阻断。清空 `public/assets/js` 后在无手工 `chmod` 条件下触发首次页面访问，PHP 按需编译产出的目录与 chunk 文件须直接被 Nginx 返回 200。
 2. SEC-01 / SEC-02：可信链得到客户端，伪造头不改变对端，历史多值记录逐字不变。允许导入时公网图成功，非公网解析或跳转被拦；禁用时无外连且已落库和新生成的注册 token 均不触发远程头像拉取。
 3. ASSET-01 / ASSET-04 / ASSET-05 / ASSET-06：冷缓存加载前后台，扩展只启动一次；断包有提示。验证推送、表情、头像显示与取色，跨域失败可回退。
-   迁移后、开放流量前以 www-data 运行 `/start-app.sh publish-assets`。核对 XSLT 脚本与核心包一致，在无原生 XSLT 的浏览器验证实际转换和 site-custom 启动。
-4. FEATURE-01 / FEATURE-02：旧 URL 和中日韩标题新建、改名后路由均正确才保留空 slug。普通用户十分钟内重复评论即使夹有事件帖也拒绝；仅有事件帖、不同内容、窗口外和 postWithoutThrottle 均不误拦，格式化文本只反解析一次。检查表格、head 与原图预览，头像不弹窗。
+   迁移后、开放流量前以 www-data 运行 `/start-app.sh publish-assets` 并执行内网首屏预热。核对 `flarum-rev-manifest` 指向的懒加载 chunk 与 XSLT polyfill/wasm 在有/无 `cdnUrl` 时均可正常加载，在无原生 XSLT 的浏览器验证实际转换和站点脚本启动。
+4. FEATURE-01 / FEATURE-02：旧 URL 和中日韩标题新建、改名后路由均正确才保留空 slug。普通用户十分钟内重复评论即使夹有事件帖也拒绝；仅有事件帖、不同内容、窗口外和 postWithoutThrottle 均不误拦，格式化文本只反解析一次。检查表格、head 与原图预览，头像不弹窗；阻断 Fancybox 外站 CDN 时点击图片仍能直接打开原图且不阻塞页面。
 5. ASSET-02 / ASSET-03 / FEATURE-03：旧图可读，新图前缀正确且 Markdown 文本为空；SVG 含伪装样本不落盘，原允许的非 SVG 文件仍通过。缓存命中尺寸正确，探测失败仍可读帖，非白名单不入队。
 6. SEC-03 / SEC-04：游客、成员、版主和管理员逐组对照页面及 API；越权上传、管理和读取受限内容均被拒，站点地图有公开讨论、无用户与受限内容。
 7. OPS-01：有配置时验证登录续期、缓存失效、任务消费和调度；无配置时验证预定替代路径，断连不得静默丢任务或重复执行。
 8. OPS-03 / OPS-04：模拟 PR、main 和手动事件，均无自动晋级；窗口外或摘要不符须拒绝。注入迁移失败，恢复旧摘要后复查登录、授权和附件。
-9. FEATURE-04 / FEATURE-05：执行 `node tests/site-js/passkey.mjs` 检查两套管理端资源的三个注册项。旧凭据可登录，重放、跨账号管理及越权读取或回滚私帖历史均失败。认证失效或历史泄露即停服，恢复原凭据绑定、修订归档和授权，隔离异常会话并复测。
-10. FEATURE-06 / FEATURE-07：渲染前通过站点扩展仅修复未闭合的旧图片和代码块后多余的根结束标签，保持存储原文，验证正常 XML 和不可修复的输入均不变。旧公式预览与正文一致；旧订阅可投递，大小写不同端点互不影响，超时及 401/403 保留，404/410 只移除对应过期项。回滚配套恢复密钥和订阅。
+9. FEATURE-04 / FEATURE-05：执行 `node tests/site-js/passkey.mjs` 检查两套管理端资源的三个注册项；在浏览器冷启动访问首页、登录弹窗与用户安全设置页，确认无 `prototype` 报错且 Passkey 登录与设置入口正常显示。旧凭据可登录，重放、跨账号管理及越权读取或回滚私帖历史均失败。认证失效或历史泄露即停服，恢复原凭据绑定、修订归档和授权，隔离异常会话并复测。
+10. FEATURE-06 / FEATURE-07：渲染前通过站点扩展仅修复未闭合的旧图片和代码块后多余的根结束标签，保持存储原文，验证正常 XML 和不可修复的输入均不变。旧公式预览与正文一致；在浏览器验证选中含公式正文时的引用按钮（与 `flarum/mentions` 2.x 兼容）及外站 KaTeX CDN 不可达时的降级表现；旧订阅可投递，大小写不同端点互不影响，超时及 401/403 保留，404/410 只移除对应过期项。回滚配套恢复密钥和订阅。
     在相同环境运行 `php tests/site-php/rich-text.php < tests/site-php/rich-text.json`。合成源码对应 1.8.23 XML 及去除脚本与属性后的 HTML。复核引用列表、代码、图片、中文链接。#35 和 #54 记录直接解析的历史行为，编辑器别名和转义另验，调整解析顺序时逐例审查差异。
     在启用 MathRen、Markdown 和 BBCode 的隔离站根目录运行 `php tests/site-php/mathren-legacy.php < tests/site-php/mathren-legacy.json`。六组合成正文须重现 1.8.23 的 XML，旧 XML 渲染后行内和块级数量须匹配。另在浏览器复核矩阵与分式、代码和金额原样保留。编辑器单美元别名须按迁移设置单测，API 用显式标签。
 11. CORE-02 / CORE-03：删除尾帖后迁移，首条新回复必须高于旧索引和已读楼号。阈值前后和豁免组审核符合原规则；并发回复及事件帖无重号。多位作者并发在同一标签开帖无死锁，核对成功数、首帖与标签讨论数。RR 事务已建立旧快照时，另一连接通过 PHP Post model 提交高号帖子，旧事务随后回复仍按计数列协议取得下一楼号。注入 creating veto 和插入失败，均不得遗留帖子或增加 allocated_number；外层回滚不得留下帖子或计数。干净安装存在并正确回填 allocated_number、无触发器；离线导入后回填再恢复写入。首帖失败不留空讨论，旧 queued message 仍经 PHP model 写计数列，不重复写帖、计数或推送。
