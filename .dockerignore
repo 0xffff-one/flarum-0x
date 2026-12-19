@@ -5,6 +5,7 @@
 !packages/
 !resources/
 !src/
+!migrations/
 !extend.php
 !patches/
 !flarum

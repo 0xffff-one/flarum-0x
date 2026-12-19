@@ -138,14 +138,9 @@ for (const entry of manifest.patches) {
     touchesVendorMigration,
     `${entry.file}: adds_vendor_migration must match diff`
   );
-  if (touchesVendorMigration) {
-    assert(
-      typeof entry.migration_remediation === 'string' && entry.migration_remediation.trim().length > 0,
-      `${entry.file}: vendor migration requires migration_remediation`
-    );
-    pendingMigrations++;
-  }
+  if (touchesVendorMigration) pendingMigrations++;
 }
+assert.equal(pendingMigrations, 0, "Move vendor migrations to the site runner");
 
 console.log(
   `OK: prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs, ` +

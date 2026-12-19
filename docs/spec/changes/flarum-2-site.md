@@ -10,7 +10,7 @@
 
 - **L1 · 配置与官方 Extender**：根 `extend.php` 与 `resources/extend.php` 承接声明式配置装配（磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、Emoji CDN、前端样式与 head 注入）。
 - **L2 · 站点代码（根级注册 + 启动期校验 + 运行时验证）**：放在仓根 `src/{Asset,Feature,Security,Core}/` 并通过根 `extend.php` 注册。已安装站点的根 extender 在扩展 extender 之后、应用 boot 之前执行，但扩展 `ServiceProvider::register()/boot()` 与未安装态仍有边界，因此关键覆盖须做启动期绑定检查与运行时真实链路验证，关键扩展缺失或绑定失效须显式报错。
-  - 当前按批次迁回 L2 的 4 个候选（`candidate`）：`CORE-03`（`fof-first-post-approval`）、`CORE-04`（`flarum-pusher`、`flarum-subscriptions`）、`FEATURE-03`（`fof-upload`）；
+  - 当前按批次迁回 L2 的 3 个候选（`candidate`）：`CORE-04`（`flarum-pusher`、`flarum-subscriptions`）、`FEATURE-03`（`fof-upload`）；
   - 站点自有迁移由独立站点迁移执行器与 `site_migrations` 独立账本管理（仓根 `migrations/{pre-core,post}/`，`Dockerfile` 显式打包），不冒充 core 的 `extension=NULL`，不向 `vendor/*/migrations/` 塞文件。
 - **L3 · 最小 Vendor Patch**：由 [`patches/manifest.json`](../../../patches/manifest.json) 按 `candidate` / `verified` / `retained` 三态维护。补丁数量作为维护成本指标，不作为牺牲并发或安全确定性的独立上线目标；当前明确 `retained` 的最小补丁包括 `CORE-02`（核心发帖事务 + 暂留的 5 行 `flarum-tags` 锁）以及待全路径零外连验证前暂留的 `SEC-02`（`flarum-core-avatar-public-only`）。
 - **L4 · 第三方托管 Fork**：`packages/<vendor>/*` 仅保留无 2.x 官方版的 3 个扩展（Passkey、Diff、MathRen），各带 `UPSTREAM.md` 标明来源、改动与退场条件；2.0 生产切换稳定后清理 1.x `js/dist/`、`flarum-webpack-config@2` 与 `extend.php` 版本分支，结束双轨构建。
@@ -40,7 +40,7 @@
 - **SEC-04** `[目标载体：配置与数据边界]` 按组迁移 `group_permission`，核对扩展、标签范围、上传和 SEO 管理权限；缺映射或授权冲突即停，不扩大默认权限。
 - **CORE-01** `[目标载体：官方包 + L1 配置]` 重做 `composer.json` 和锁文件，明确选择官方 core，排除旧 path 遮蔽。逐个核对本地扩展与启用顺序；隔离不兼容项并评审功能损失，不强装、不清数据。用目标路由签名验空参数，不照搬 RouteHandlerFactory 改动。
 - **CORE-02** `[目标载体：L3 最小 Vendor Patch（core + 暂留 tags）+ 独立站点迁移执行器]` 讨论与回帖创建在事务内按“用户 → 讨论”顺序加锁，并在权限校验后、关联写入前按 ID 锁定涉及标签以避免外键共享锁升级死锁（`flarum-tags` 5 行补丁暂留，待独立多标签/逆序/编辑并发矩阵证明等价后再评估迁出）。帖子插入在同一事务内锁定讨论行，按 `allocated_number + 1` 分配并推进计数列；插入被 veto 或失败时回滚计数且不遗留空讨论。阅读状态更新保持原子 upsert 与加锁读取。停写迁移由独立站点迁移执行器与 `site_migrations` 独立账本驱动，具备可中断重跑、Fresh install 独立分支、高水位前置校验及未完成拒绝启动门禁，在核心删除旧 `post_number_index` 之前按已有计数、旧索引、现存楼号、末帖号和已读楼号的最大值回填 `allocated_number`，不创建触发器；迁移本身归仓根 `migrations/pre-core/`，移出 `vendor/flarum/core/migrations/`。直接 SQL 导入仅允许离线执行并在恢复写入前完整回填。队列任务与事件帖均沿用 PHP Post model 路径，删除尾帖不复用已分配楼号。Status 仍 Proposed，合并前须独立评审并复验。
-- **CORE-03** `[目标载体：L2 站点代码（candidate）+ 独立站点迁移 post 阶段]` 从 Clark 转为 FoF 首帖审核；迁移计数、阈值、待审状态及分区豁免，保留隐藏不计数规则。审核计数必须具备并发幂等性（条件更新原子认领与递增同事务、保留 255 上限），新增字段由独立站点迁移执行器在 `migrations/post/` 管理，不向 `vendor/` 塞入迁移文件。兼容策略：历史旧帖该标记列保持 `NULL` 不做全量回填，若旧帖后续再次被审批可首次计入一次，之后保持幂等。
+- **CORE-03** `[目标载体：L2 站点代码 + 独立站点迁移 post 阶段]` 从 Clark 转为 FoF 首帖审核；迁移计数、阈值、待审状态及分区豁免，保留隐藏不计数规则。审核计数必须具备并发幂等性（条件更新原子认领与递增同事务、保留 255 上限），新增字段由独立站点迁移执行器在 `migrations/post/` 管理，不向 `vendor/` 塞入迁移文件。兼容策略：历史旧帖该标记列保持 `NULL` 不做全量回填，若旧帖后续再次被审批可首次计入一次，之后保持幂等。
 - **OPS-01** `[目标载体：L1 扩展层 + 部署层]` 核对目标适配器、配置键和队列命令。按 `extend.php` 配置分别验缓存、会话、队列，隔离版本命名空间，排空旧任务，明确会话失效策略。资产发布与升级脚本禁止调用会触发 Redis `FLUSHDB` 的全库清缓存命令。
 - **OPS-02** `[目标载体：部署与容器层]` 重做 `Dockerfile` 与 `build/` 启动脚本，严格检查 PHP 平台和扩展，镜像显式打包仓根 `migrations/`。限制写入目录，队列、调度与 Web 使用兼容的非特权身份，迁移不随进程启动。Web 进程运行期按需编译产出的资产目录须与 Nginx 读取权限兼容，不依赖手工补 `chmod`；`publish-assets` 不执行全库 `cache:clear`。
 - **OPS-03** `[目标载体：发布流水线层]` 任何合并前先隔离 `build-image.yml` 的旧发布链。合并后按实际合并提交构建不可变候选，复验并记录提交与镜像摘要对应关系；仅在批准窗口由授权人手动晋级同一摘要。摘要或提交变化须重新验证审批。
@@ -55,7 +55,7 @@
 ## 迁移与回滚
 
 1. 先用隔离副本演练升级路径及恢复。切换前停写、排空队列、停调度与旧进程，保存旧摘要及同一时点的数据库、配置、资产和对象快照；核对可恢复性、扩展顺序和授权。
-2. 在批准窗口用已验证摘要获取迁移互斥锁后，依次运行独立站点迁移执行器 `pre-core`（校验高水位）→ `php flarum migrate`（官方 core 与扩展）→ 站点迁移 `post`（校验 `site_migrations` 完成状态；未完成拒绝启动业务）。仅失效隔离命名空间内的目标缓存键，严禁 `php flarum cache:clear`（Redis `FLUSHDB`）及 `FLUSHALL`。移走 `storage/locale` 生成文件后执行 `publish-assets` 与定向资产重编译，分角色启动后内网首屏预热核实 `public/assets/js/*` 与 `xslt-polyfill` 静态 200；只读验收通过再开放写入。
+2. 在批准窗口停掉全部写入进程，用已验证的镜像摘要运行 `/start-app.sh site-migrate --offline`。执行器持锁依次运行 `pre-core`（校验高水位）→ 官方 core 与扩展迁移→ 站点迁移 `post`（校验 `site_migrations` 完成状态；未完成拒绝启动业务）。仅失效隔离命名空间内的目标缓存键，严禁 `php flarum cache:clear`（Redis `FLUSHDB`）及 `FLUSHALL`。移走 `storage/locale` 生成文件后执行 `publish-assets` 与定向资产重编译，分角色启动后内网首屏预热核实 `public/assets/js/*` 与 `xslt-polyfill` 静态 200；只读验收通过再开放写入。
 3. 迁移失败、越权、资源异常或任务积压时保持停写，停新进程，整套恢复快照与旧摘要，隔离新任务，复测后重开。不靠降级镜像或卸载扩展回退；已产生新写入则先冻结并对账，禁止覆盖。
 
 ## Verification Scenarios

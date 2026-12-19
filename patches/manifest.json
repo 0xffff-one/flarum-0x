@@ -19,8 +19,7 @@
       "spec_ids": ["CORE-02"],
       "disposition": "retained",
       "why_not_extender": "Eloquent Post::performInsert and HasHooks::createAction have no official Flarum 2 extender hook; Post model cannot be swapped via container binding.",
-      "adds_vendor_migration": true,
-      "migration_remediation": "Move 2023_10_22_235959_allocate_post_numbers.php out of vendor/flarum/core/migrations/ into root migrations/pre-core/ driven by the independent site_migrations runner.",
+      "adds_vendor_migration": false,
       "reopen_condition": "Re-evaluate if upstream Flarum core ships transactional post-number allocation or exposes official hooks around Post::performInsert and createAction.",
       "exit_condition": "Upstream Flarum core provides native transactional post-number allocation and actor/discussion create serialization.",
       "verification": "bash tests/image/smoke.sh && CORE-02 concurrent posting / RR snapshot / veto rollback suite"
@@ -48,18 +47,6 @@
       "reopen_condition": "Migrate to L2 once three-layer protection (fof-oauth.disable_avatars + RegistrationToken hooks + AvatarDownloader site guard) passes zero-DNS/HTTP egress verification across signup, link, auto-link, persisted token, and queued job paths.",
       "exit_condition": "Remove patch after full-path zero-egress L2 verification passes or upstream guarantees pinned DNS and bounded redirects.",
       "verification": "bash tests/image/smoke.sh && SEC-02 full-path zero-egress avatar test"
-    },
-    {
-      "file": "fof-first-post-approval-2.0.0.patch",
-      "package": "fof/first-post-approval",
-      "version": "2.0.0",
-      "spec_ids": ["CORE-03"],
-      "disposition": "candidate",
-      "why_not_extender": "Candidate L2 replacement via container binding on CountPostApprovals plus root migrations/post/ managed by the independent site_migrations runner; pending full container-dispatched runtime verification.",
-      "adds_vendor_migration": true,
-      "migration_remediation": "Move first_post_approval_counted column migration into root migrations/post/ under the independent site_migrations runner and delete this vendor patch in Batch B.",
-      "exit_condition": "Remove patch once Batch B container-dispatched idempotency and migration tests pass.",
-      "verification": "bash tests/image/smoke.sh && container-dispatched concurrent approval idempotency test"
     },
     {
       "file": "flarum-pusher-2.0.0.patch",

@@ -25,25 +25,70 @@ for i in {1..60}; do
 done
 sql 'select version()'
 args=(--network "$name" -v "$name:/data")
+legacy=${2:-}
+installer=$image
+if [[ -n $legacy ]]; then installer=$(docker image inspect --format "{{.Id}}" "$legacy"); fi
 # The installer needs write access to the base directory. Use a disposable layer.
-docker run --rm -i "${args[@]}" "$image" sh -ec '
+docker run --rm -i "${args[@]}" --entrypoint sh "$installer" -ec '
     umask 027
+    mkdir -p /data/flarum/assets/avatars
+    test -d public/assets || ln -s /data/flarum/assets public/assets
     for dir in cache formatter less locale logs sessions tmp views; do
         mkdir -p /data/flarum/storage/$dir
     done
     tee /tmp/setup.json >/dev/null
-    php flarum install --file /tmp/setup.json --config config.php
-    chgrp www-data /data/flarum/config.php
+    php -d error_reporting=8191 flarum install --file /tmp/setup.json --config config.php
+    chgrp www-data /data/flarum /data/flarum/config.php
     chown -R www-data:www-data /data/flarum/storage /data/flarum/assets
 ' <<JSON
 {"debug":false,"baseUrl":"http://127.0.0.1","databaseConfiguration":{"driver":"mysql","host":"mysql","port":3306,"database":"forum","username":"forum","password":"$secret","prefix":"test_"},"adminUser":{"username":"TestAdmin","password":"$(openssl rand -hex 16)","email":"admin@example.invalid"},"settings":{"default_locale":"en","forum_title":"Synthetic Forum","mail_driver":"log"},"extensions":"flarum-lang-english,flarum-flags,flarum-approval"}
 JSON
+docker run -d --name "$name" "${args[@]}" -u www-data "$image" sleep 900 >/dev/null
+site() { docker exec "$name" /start-app.sh "$@"; }
+reject() {
+    local expected=$1 result
+    shift
+    if result=$("$@" 2>&1); then echo "Expected rejection: $expected" >&2; exit 1; fi
+    grep -Fq "$expected" <<< "$result" || { echo "$result" >&2; exit 1; }
+    echo "Rejected: $expected"
+}
+if [[ -n $legacy ]]; then
+    source "$(dirname "$0")/upgrade.sh"
+else
+    site site-migrate --offline --fresh
+    site site-migrate --offline --fresh
+fi
+[[ $(sql "select count(*) from test_site_migrations where status='done' and completed_at is not null and length(checksum)=64") == 2 ]]
+[[ $(sql "select count(*) from test_migrations where migration like '%allocate_post_numbers%' or migration like '%first_post_approval_counted%'") == 0 ]]
+[[ $(sql "select count(*) from information_schema.triggers where trigger_schema=database()") == 0 ]]
+[[ $(sql "select count(*) from information_schema.columns where table_schema=database() and
+     ((table_name='test_discussions' and column_name='allocated_number') or
+      (table_name='test_posts' and column_name='first_post_approval_counted'))") == 2 ]]
+echo 'Both site columns and ledger verified, no vendor migration records or triggers'
+docker rm -f "$name" >/dev/null
 docker run --rm "${args[@]}" -u www-data "$image" php -r '
     $container = (require "site.php")->bootApp()->getContainer();
     $manager = $container->make(Flarum\Extension\ExtensionManager::class);
     foreach (["fof-sitemap", "fof-first-post-approval", "fof-upload", "hikarilan-passkey-login", "the-turk-diff", "the-turk-mathren"] as $id) {
         $manager->enable($id);
     }'
+if [[ -n $legacy ]]; then
+    docker run -d --name "$name" "${args[@]}" -u www-data "$image" sleep 300 >/dev/null
+    site site-check
+    sql "update test_site_migrations set status='running',completed_at=null where stage='post'"
+    for role in app queue scheduler; do
+        reject 'Incomplete site migration' timeout 20 docker exec "$name" /start-app.sh "$role"
+    done
+    site site-migrate --offline
+    site site-check
+    sql "update test_site_migrations set checksum=repeat(0,64) where stage='pre-core'"
+    reject "Invalid site migration record" site site-check
+    sql "delete from test_site_migrations where stage='pre-core'"
+    reject 'No trusted post number' site site-migrate --offline
+    reject 'Fresh mode requires' site site-migrate --offline --fresh
+    echo 'Upgrade recovery and startup gates passed'
+    exit 0
+fi
 docker run -d --name "$name" "${args[@]}" "$image" >/dev/null
 app() { docker exec -u www-data "$name" "$@"; }
 app sh -ec 'test ! -w config.php && test ! -w vendor && test -w public/assets && test -w /data/flarum/storage'
@@ -79,15 +124,29 @@ echo 'Four concurrent replies: numbers 2–5'
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/posting-veto.php"
 approve() {
     app php -r '
-        (require "site.php")->bootApp();
-        $post = Flarum\Post\Post::where("number", 2)->firstOrFail();
-        $event = new Flarum\Approval\Event\PostWasApproved($post, $post->user);
-        (new FoF\FirstPostApproval\Listeners\CountPostApprovals())->handle($event);'
+        $c = (require "site.php")->bootApp()->getContainer();
+        $post = Flarum\Post\Post::where("discussion_id", 1)->where("number", $argv[1])->firstOrFail();
+        $c->make("events")->dispatch(new Flarum\Approval\Event\PostWasApproved($post, $post->user));' "$number"
 }
-before=$(sql 'select first_post_approval_count from test_users where id=1')
+count_approved() { sql 'select first_post_approval_count from test_users where id=1'; }
+before=$(count_approved)
+number=2
 parallel_four approve
-[[ $(sql 'select first_post_approval_count from test_users where id=1') == $((before+1)) ]]
-echo 'Four concurrent approval listener calls: one increment'
+approve
+[[ $(count_approved) == $((before+1)) ]]
+[[ $(sql 'select first_post_approval_counted from test_posts where discussion_id=1 and number=2') == 1 ]]
+number=3
+sql 'update test_posts set hidden_at=now() where discussion_id=1 and number=3'
+approve
+[[ $(count_approved) == $((before+1)) ]]
+[[ $(sql 'select first_post_approval_counted is null from test_posts where discussion_id=1 and number=3') == 1 ]]
+sql 'update test_posts set hidden_at=null where discussion_id=1 and number=3;
+     update test_users set first_post_approval_count=255 where id=1'
+approve
+[[ $(count_approved) == 255 ]]
+[[ $(sql 'select first_post_approval_counted from test_posts where discussion_id=1 and number=3') == 1 ]]
+sql "update test_users set first_post_approval_count=$((before+1)) where id=1"
+echo 'PostWasApproved: four concurrent dispatches and replay counted once, hidden skipped, cap 255'
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/upload.php"
 
 # The default profile threshold is strictly greater than five comments.

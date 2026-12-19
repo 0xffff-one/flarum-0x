@@ -61,7 +61,7 @@
              throw new RuntimeException(
 --- a/src/Discussion/Command/ReadDiscussionHandler.php
 +++ b/src/Discussion/Command/ReadDiscussionHandler.php
-@@ -34,13 +34,15 @@
+@@ -34,14 +34,16 @@
          $discussion = $this->discussions->findOrFail($command->discussionId, $actor);
 
 -        $state = $discussion->stateFor($actor);
@@ -86,39 +86,4 @@
 +        });
          $this->dispatchEventsFor($state);
 
---- /dev/null
-+++ b/migrations/2023_10_22_235959_allocate_post_numbers.php
-@@ -0,0 +1,33 @@
-+<?php
-+
-+use Illuminate\Database\Schema\Blueprint;
-+use Illuminate\Database\Schema\Builder;
-+
-+// Run before core drops post_number_index on 2023-10-23.
-+// Offline migration only: stop every writer until backfill finishes.
-+return [
-+    'up' => function (Builder $schema) {
-+        $db = $schema->getConnection();
-+        if ($db->getDriverName() !== 'mysql') {
-+            throw new RuntimeException('Post allocation requires MySQL');
-+        }
-+        $grammar = $db->getQueryGrammar();
-+        $posts = $grammar->wrapTable('posts');
-+        $discussions = $grammar->wrapTable('discussions');
-+        if (! $schema->hasColumn('discussions', 'allocated_number')) {
-+            $schema->table('discussions', function (Blueprint $table) {
-+                $table->unsignedInteger('allocated_number')->default(0);
-+            });
-+        }
-+        $reads = $grammar->wrapTable('discussion_user');
-+        $legacy = $schema->hasColumn('discussions', 'post_number_index') ? 'd.post_number_index' : '0';
-+        $db->statement("UPDATE $discussions d SET allocated_number = GREATEST(allocated_number,
-+            COALESCE($legacy, 0), COALESCE(d.last_post_number, 0),
-+            COALESCE((SELECT MAX(last_read_post_number) FROM $reads WHERE discussion_id = d.id), 0),
-+            COALESCE((SELECT MAX(number) FROM $posts WHERE discussion_id = d.id), 0))");
-+        // Raw imports must run offline and be followed by a full high-water backfill.
-+    },
-+    'down' => function () {
-+        throw new RuntimeException('Restore the matching pre-upgrade snapshot instead');
-+    },
-+];
+         return $state;

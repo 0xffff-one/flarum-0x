@@ -13,8 +13,6 @@ use Flarum0x\Extend\Misc\GenerateCustomSlugWhenSaving;
 use Illuminate\Support\Arr;
 use Psr\Http\Message\ServerRequestInterface;
 
-$loader = require __DIR__.'/vendor/autoload.php';
-$loader->addPsr4('Flarum0x\\', __DIR__.'/src');
 $config = is_file(__DIR__.'/config.php') ? require __DIR__.'/config.php' : [];
 
 $filesystem = new Extend\Filesystem();
@@ -34,6 +32,7 @@ if (!empty($config['disk_s3_config'])) {
 }
 
 $backendExtenders = [
+    (new Extend\ServiceProvider())->register(Flarum0x\Core\SiteServiceProvider::class),
     $filesystem,
     empty($config['redisConfig']) ? null : new FoF\Redis\Extend\Redis($config['redisConfig']),
     (new Extend\Event())->listen(Saving::class, GenerateCustomSlugWhenSaving::class),

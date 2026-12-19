@@ -30,6 +30,7 @@ COPY --from=dependencies /var/www/flarum/vendor vendor/
 COPY composer.json composer.lock flarum build/app/site.php ./
 COPY extend.php ./
 COPY src/ src/
+COPY migrations/ migrations/
 COPY resources/ resources/
 COPY public/index.php public/
 COPY public/jump/ public/jump/

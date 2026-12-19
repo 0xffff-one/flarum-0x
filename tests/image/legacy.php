@@ -31,11 +31,11 @@ if (!str_contains($html, 'example') || !str_contains($html, 'after')) {
 $db = $c->make('db')->connection();
 $schema = $db->getSchemaBuilder();
 $schema->table('discussions', fn ($t) => $t->unsignedInteger('post_number_index')->default(0));
-$files = glob('vendor/flarum/core/migrations/*_allocate_post_numbers.php');
+$files = glob('migrations/pre-core/*_allocate_post_numbers.php');
 if (count($files) !== 1 || basename($files[0]) >= '2023_10_23_000000_drop_post_number_index_column_from_discussions_table.php') {
     throw new RuntimeException('Allocator must run before the old counter is removed');
 }
-$up = (require $files[0])['up'];
+$up = require $files[0];
 $discussion = $db->table('discussions')->where('id', 1);
 $discussion->update(['post_number_index' => 10]);
 $up($schema);

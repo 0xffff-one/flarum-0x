@@ -1,6 +1,7 @@
 {
   "name": "flarum/flarum",
   "type": "project",
+  "autoload": {"psr-4": {"Flarum0x\\": "src/"}},
   "require": {
     "php": "^8.5",
     "ext-exif": "*",

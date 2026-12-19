@@ -8,6 +8,11 @@ for dir in cache formatter less logs sessions tmp views; do
 done
 mkdir -p /data/flarum/assets/avatars
 case ${1:-app} in
+    site-migrate) shift; exec php flarum migrate "$@" ;;
+    app|queue|scheduler|site-check) php src/Core/check.php ;;
+esac
+case ${1:-app} in
+    site-check) exit 0 ;;
     app) exec php-fpm ;;
     # Run once after migrations, before opening the site to traffic.
     publish-assets)
