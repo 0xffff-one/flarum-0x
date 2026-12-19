@@ -35,6 +35,8 @@ $backendExtenders = [
     (new Extend\ServiceProvider())->register(Flarum0x\Core\SiteServiceProvider::class),
     $filesystem,
     empty($config['redisConfig']) ? null : new FoF\Redis\Extend\Redis($config['redisConfig']),
+    (new Extend\ServiceProvider())->register(Flarum0x\Security\AvatarServiceProvider::class),
+    (new Extend\ServiceProvider())->register(Flarum0x\Feature\Upload\UploadServiceProvider::class),
     (new Extend\Event())->listen(Saving::class, GenerateCustomSlugWhenSaving::class),
     (new Extend\ThrottleApi())->set('preventDuplicate', static function (ServerRequestInterface $request): ?bool {
         if (!in_array($request->getAttribute('routeName'), ['discussions.create', 'posts.create'], true)) {

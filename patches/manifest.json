@@ -35,29 +35,6 @@
       "reopen_condition": "Migrate to L2 only after an independent multi-tag, reverse-order, duplicate-ID, and edit-discussion concurrency matrix proves zero-deadlock equivalence.",
       "exit_condition": "Remove patch once L2 equivalence matrix passes or upstream flarum/tags locks tags before sync.",
       "verification": "bash tests/image/smoke.sh && concurrent same-tag discussion creation suite"
-    },
-    {
-      "file": "flarum-core-2.0.2-avatar-public-only.patch",
-      "package": "flarum/core",
-      "version": "v2.0.2",
-      "spec_ids": ["SEC-02"],
-      "disposition": "retained",
-      "why_not_extender": "RegistrationToken hooks only cover new signups; FoF OAuth account linking and auto-association can dispatch ApplyProviderAvatar -> AvatarDownloader directly without a token.",
-      "adds_vendor_migration": false,
-      "reopen_condition": "Migrate to L2 once three-layer protection (fof-oauth.disable_avatars + RegistrationToken hooks + AvatarDownloader site guard) passes zero-DNS/HTTP egress verification across signup, link, auto-link, persisted token, and queued job paths.",
-      "exit_condition": "Remove patch after full-path zero-egress L2 verification passes or upstream guarantees pinned DNS and bounded redirects.",
-      "verification": "bash tests/image/smoke.sh && SEC-02 full-path zero-egress avatar test"
-    },
-    {
-      "file": "fof-upload-2.1.2.patch",
-      "package": "fof/upload",
-      "version": "2.1.2",
-      "spec_ids": ["FEATURE-03"],
-      "disposition": "candidate",
-      "why_not_extender": "Candidate L2 replacement via container bindings on Manager, FileRepository, and MarkdownImageTemplate; pending full-boot Util singleton and real UploadHandler pre-storage SVG rejection verification.",
-      "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once Batch D full-boot UploadHandler S3 prefix, empty alt, and pre-storage SVG rejection tests pass.",
-      "verification": "bash tests/image/smoke.sh && full-boot UploadHandler prefix / empty alt / pre-storage SVG rejection tests"
     }
   ]
 }

@@ -10,9 +10,8 @@
 
 - **L1 · 配置与官方 Extender**：根 `extend.php` 与 `resources/extend.php` 承接声明式配置装配（磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、Emoji CDN、前端样式与 head 注入）。
 - **L2 · 站点代码（根级注册 + 启动期校验 + 运行时验证）**：放在仓根 `src/{Asset,Feature,Security,Core}/` 并通过根 `extend.php` 注册。已安装站点的根 extender 在扩展 extender 之后、应用 boot 之前执行，但扩展 `ServiceProvider::register()/boot()` 与未安装态仍有边界，因此关键覆盖须做启动期绑定检查与运行时真实链路验证，关键扩展缺失或绑定失效须显式报错。
-  - 待验证的 L2 候选（`candidate`）仅余 `FEATURE-03`（`fof-upload`）。
   - 站点自有迁移由独立站点迁移执行器与 `site_migrations` 独立账本管理（仓根 `migrations/{pre-core,post}/`，`Dockerfile` 显式打包），不冒充 core 的 `extension=NULL`，不向 `vendor/*/migrations/` 塞文件。
-- **L3 · 最小 Vendor Patch**：由 [`patches/manifest.json`](../../../patches/manifest.json) 按 `candidate` / `verified` / `retained` 三态维护。补丁数量作为维护成本指标，不作为牺牲并发或安全确定性的独立上线目标；当前明确 `retained` 的最小补丁包括 `CORE-02`（核心发帖事务 + 暂留的 5 行 `flarum-tags` 锁）以及待全路径零外连验证前暂留的 `SEC-02`（`flarum-core-avatar-public-only`）。
+- **L3 · 最小 Vendor Patch**：由 [`patches/manifest.json`](../../../patches/manifest.json) 按 `candidate` / `verified` / `retained` 三态维护。补丁数量作为维护成本指标，不作为牺牲并发或安全确定性的独立上线目标；当前明确 `retained` 的最小补丁包括 `CORE-02`（核心发帖事务 + 暂留的 5 行 `flarum-tags` 锁）。
 - **L4 · 第三方托管 Fork**：`packages/<vendor>/*` 仅保留无 2.x 官方版的 3 个扩展（Passkey、Diff、MathRen），各带 `UPSTREAM.md` 标明来源、改动与退场条件；2.0 生产切换稳定后清理 1.x `js/dist/`、`flarum-webpack-config@2` 与 `extend.php` 版本分支，结束双轨构建。
 - **部署与容器层**：承接镜像构建、Nginx 反代、无 `FLUSHDB` 的定向资产重建与预热、以及发布门禁；后续媒体处理（如 imgproxy）在 2.0 稳定后归此层与主站同域统一反代收敛。
 
@@ -30,13 +29,13 @@
 - **ASSET-06** `[目标载体：L1/L2 前端扩展层]` 按 2.x `flarum.reg` 注册机制重接扩展与尾部脚本，保留加载及失败提示，去掉旧 Blade 定时补丁；所有挂载 Flarum 2 懒加载核心组件（如 `UserSecurityPage`、`LogInModal`、`DiscussionComposer` 等）的扩展必须通过 `flarum.reg.onLoad` 延迟挂载并防止重复绑定，禁止冷启动同步访问未加载模块的 `prototype`。
 - **FEATURE-01** `[目标载体：L1 扩展层]` 在 `extend.php` 迁移保存监听与限流，先验证旧链接和中日韩文字路由，兼容才沿用空 slug。仅比较作者十分钟内最后一条评论，跳过事件帖；读取已反解析的内容，不重复 unparse，尊重 postWithoutThrottle。
 - **FEATURE-02** `[目标载体：L1/L2 前端扩展层]` 重接 LESS、可信 head 配置与原图预览，改用 `Extend\Frontend('forum')->js(...)` 进入 `JsCompiler` 管线并使用 `flarum.reg.onLoad`，保留排除项。仅包装 HTTP(S) 图片，采用一次性文档委托，不为单个组件保留事件监听。显式登记当前外站前端依赖（Fancybox 3.5.7 via `cdnjs`），外站不可达时退回直接打开原图，不阻断阅读。
-- **FEATURE-03** `[目标载体：L2 站点代码（candidate）]` 保持三项站点行为：S3 上传适配器支持配置 `fof_upload_prefix`、Markdown 图片模板输出空替代文本 `![](URL)`、在任何适配器落盘前按 MIME 类型与 XML 根元素拒绝 SVG（含伪装内容）而不扩大其他文件类型的禁传范围。经完整 boot 后的真实 `UploadHandler` 与 `Util` 单例链路验证通过后移除 vendor patch。
+- **FEATURE-03** `[目标载体：L2 站点代码]` 保持三项站点行为：S3 上传适配器支持配置 `fof_upload_prefix`、Markdown 图片模板输出空替代文本 `![](URL)`、在任何适配器落盘前按 MIME 类型与 XML 根元素拒绝 SVG（含伪装内容）而不扩大其他文件类型的禁传范围。启动时核验容器及 Util 内模板，使用[实际上传链路](../../../tests/image/upload.php)验证存储行为。
 - **FEATURE-04** `[目标载体：L4 托管 Fork]` 适配托管 Passkey，保留凭据、用户绑定、RP ID 和来源约束；挑战单次消费，保留备用登录。管理端优先使用 2.x registry，1.8 回退到 extensionData；论坛端移除顶层 `UserSecurityPage` 运行时 import，改为通过 `flarum.reg.onLoad` 延迟挂载并防重复绑定，消除冷启动 `prototype` 异常。重建产物并保留类型检查；2.0 稳定后移除 1.x `js/dist/` 与 v2 构建链。
 - **FEATURE-05** `[目标载体：L4 托管 Fork]` 适配托管 Diff，保留修订、归档及作者关系；列表、序列化和回滚同时检查原帖可见性与操作权限。补齐 `UPSTREAM.md` 登记来源、差异与退场条件；2.0 稳定后移除 1.x `js/dist/` 与 v2 构建链。
 - **FEATURE-06** `[目标载体：L4 托管 Fork + L2 渲染兼容]` 适配托管 MathRen 的格式化器和前端包，保留历史标记和别名，不改写正文；渲染前通过站点扩展对历史畸形 XML 做无损只读修复。补齐 `UPSTREAM.md` 并清理旧 `PATCHES.txt`；显式登记当前外站前端依赖（KaTeX via `cdnjs`、asciimath2tex via `unpkg`）及失效回退预期；核实与 `flarum/mentions` 2.x 的选中公式引用按钮。2.0 稳定后移除 1.x `js/dist/` 与 v2 构建链。
 - **FEATURE-07** `[目标载体：上游扩展]` 从 askvortsov PWA 转为 FoF PWA。首次运行目标 CLI 前离线映射并核对原 VAPID 密钥对，缺失或冲突即停，不自动生成。保留订阅与用户绑定，endpoint 逐字节区分大小写；仅明确过期的精确匹配记录可因投递失败删除，禁止批量清订阅。
 - **SEC-01** `[目标载体：上游默认 + 部署反代层]` 以 `REMOTE_ADDR` 为准；只在直接对端可信且边缘已清洗转发链时提取经验证的客户端地址，否则保留对端。历史 IP 原值无损保留，展示时兼容旧链，禁止截断回写。
-- **SEC-02** `[目标载体：L2 三层防护 + 暂留 L3 patch（retained）]` 头像远程导入必须限制公网地址：仅 HTTP(S)，校验每次解析、重定向与实际连接地址并叠加出站限制；在传输层能保证固定解析与有界请求前，须同时覆盖全部远程头像入口——① 强制开启 `fof-oauth.disable_avatars` 并在发布时核验；② 通过 `RegistrationToken` 模型事件剥离新旧注册令牌的 `avatar_url*`；③ 在 `AvatarDownloader` 下载入口增加站点级拦截，覆盖已有账号绑定、自动关联及历史 `ApplyProviderAvatar` 队列任务。在全路径通过零 DNS/HTTP 外连实测前暂留现有 core patch，保留本地上传。
+- **SEC-02** [L2 站点代码] 禁止远程头像导入，保留本地上传。运行时强制 `fof-oauth.disable_avatars` 开启，启动时检查设置、模型监听器与下载器绑定。创建注册令牌前剥离 `avatar_url`、`avatar_url_2x`、`avatar_url_3x`，读取历史令牌时在内存中过滤相同字段。站点绑定的 `AvatarDownloader` 直接返回空值，覆盖账号关联和历史队列任务。[注册与关联回归测试](../../../tests/image/avatar.php)覆盖新旧令牌和禁用策略。重新开放须先保证固定解析、有界请求及每次重定向和实际连接的公网地址校验。
 - **SEC-04** `[目标载体：配置与数据边界]` 按组迁移 `group_permission`，核对扩展、标签范围、上传和 SEO 管理权限；缺映射或授权冲突即停，不扩大默认权限。
 - **CORE-01** `[目标载体：官方包 + L1 配置]` 重做 `composer.json` 和锁文件，明确选择官方 core，排除旧 path 遮蔽。逐个核对本地扩展与启用顺序；隔离不兼容项并评审功能损失，不强装、不清数据。用目标路由签名验空参数，不照搬 RouteHandlerFactory 改动。
 - **CORE-02** `[目标载体：L3 最小 Vendor Patch（core + 暂留 tags）+ 独立站点迁移执行器]` 讨论与回帖创建在事务内按“用户 → 讨论”顺序加锁，并在权限校验后、关联写入前按 ID 锁定涉及标签以避免外键共享锁升级死锁（`flarum-tags` 5 行补丁暂留，待独立多标签/逆序/编辑并发矩阵证明等价后再评估迁出）。帖子插入在同一事务内锁定讨论行，按 `allocated_number + 1` 分配并推进计数列；插入被 veto 或失败时回滚计数且不遗留空讨论。阅读状态更新保持原子 upsert 与加锁读取。停写迁移由独立站点迁移执行器与 `site_migrations` 独立账本驱动，具备可中断重跑、Fresh install 独立分支、高水位前置校验及未完成拒绝启动门禁，在核心删除旧 `post_number_index` 之前按已有计数、旧索引、现存楼号、末帖号和已读楼号的最大值回填 `allocated_number`，不创建触发器；迁移本身归仓根 `migrations/pre-core/`，移出 `vendor/flarum/core/migrations/`。直接 SQL 导入仅允许离线执行并在恢复写入前完整回填。队列任务与事件帖均沿用 PHP Post model 路径，删除尾帖不复用已分配楼号。Status 仍 Proposed，合并前须独立评审并复验。

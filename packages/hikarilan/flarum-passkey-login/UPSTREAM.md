@@ -21,3 +21,8 @@ Run `pnpm install --frozen-lockfile`, `pnpm audit`, `pnpm build` and `pnpm build
 in the js directory. Type checking requires Flarum core declarations in the
 package vendor directory. From the repository root run
 `node tests/site-js/passkey.mjs` to verify both admin bundles.
+
+The forum bundle waits for UserSecurityPage through the 2.x registry and
+renders button labels as children. Keep `js/dist/` and `js/dist-2.x/` until
+the 2.x rollback window closes. Switch to upstream once registration, login,
+challenge replay rejection and existing credential bindings pass on 2.x.

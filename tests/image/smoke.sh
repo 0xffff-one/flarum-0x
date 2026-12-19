@@ -3,6 +3,7 @@
 set -euo pipefail
 image=$(docker image inspect --format '{{.Id}}' "${1:?local image required}")
 docker run --rm -i --network none "$image" sh -ec "cd vendor && sha256sum -c -" < "$(dirname "$0")/upstream-notifications.sha256"
+docker run --rm -i --network none "$image" sh -ec "cd vendor && sha256sum -c -" < "$(dirname "$0")/upstream-media.sha256"
 name=forum-test-$(openssl rand -hex 8)
 db=$name-db
 secret=$(openssl rand -hex 24)
@@ -39,6 +40,8 @@ docker run --rm -i "${args[@]}" --entrypoint sh "$installer" -ec '
     done
     tee /tmp/setup.json >/dev/null
     php -d error_reporting=8191 flarum install --file /tmp/setup.json --config config.php
+    # A real forumConfig prefix exercises the S3 adapter.
+    php -r '\''$cfg = require "config.php"; $cfg["fof_upload_prefix"] = "forum-test"; file_put_contents("config.php", "<?php return ".var_export($cfg,true).";");'\''
     chgrp www-data /data/flarum /data/flarum/config.php
     chown -R www-data:www-data /data/flarum/storage /data/flarum/assets
 ' <<JSON
@@ -70,7 +73,7 @@ docker rm -f "$name" >/dev/null
 docker run --rm "${args[@]}" -u www-data "$image" php -r '
     $container = (require "site.php")->bootApp()->getContainer();
     $manager = $container->make(Flarum\Extension\ExtensionManager::class);
-    foreach (["fof-sitemap", "fof-first-post-approval", "fof-upload", "hikarilan-passkey-login", "the-turk-diff", "the-turk-mathren"] as $id) {
+    foreach (["fof-sitemap", "fof-first-post-approval", "fof-upload", "fof-oauth", "hikarilan-passkey-login", "the-turk-diff", "the-turk-mathren"] as $id) {
         $manager->enable($id);
     }'
 if [[ -n $legacy ]]; then
@@ -161,6 +164,14 @@ approve
 [[ $(sql 'select first_post_approval_counted from test_posts where discussion_id=1 and number=3') == 1 ]]
 sql "update test_users set first_post_approval_count=$((before+1)) where id=1"
 echo 'PostWasApproved: four concurrent dispatches and replay counted once, hidden skipped, cap 255'
+sql "replace into test_settings (\`key\`,value) values ('fof-oauth.disable_avatars','0')"
+app /start-app.sh site-check
+# Run only inside the disposable, non-published container.
+docker cp "$(dirname "$0")/media-sink.php" "$name:/tmp/media-sink.php"
+docker exec -d -u www-data "$name" php -S 127.0.0.1:18765 /tmp/media-sink.php
+app curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:18765/control
+[[ $(app cat /tmp/media-requests) == 'GET /control 0' ]]
+docker exec -i -u www-data "$name" php -d disable_functions=dns_get_record,gethostbynamel < "$(dirname "$0")/avatar.php"
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/upload.php"
 
 # The default profile threshold is strictly greater than five comments.
@@ -237,6 +248,17 @@ docker exec "$name" php -r '
     file_put_contents("config.php", "<?php return ".var_export($config,true).";");
 '
 app php flarum info | grep -Ei 'queue driver|session driver'
+# A queued provider avatar predating the policy must complete without egress.
+requests=$(app cat /tmp/media-requests)
+app php -r '
+    $c = (require "site.php")->bootApp()->getContainer();
+    $c->make(Illuminate\Contracts\Queue\Queue::class)->push(
+        new FoF\OAuth\Jobs\ApplyProviderAvatar(1, "http://127.0.0.1:18765/avatar.png"), "", "avatar-test"
+    );'
+app php flarum queue:work --queue=avatar-test --once --tries=1 --timeout=30 --verbose | grep 'ApplyProviderAvatar.*DONE'
+[[ $(app cat /tmp/media-requests) == "$requests" ]]
+[[ $(sql 'select avatar_url is null from test_users where id=1') == 1 ]]
+echo 'Redis provider avatar job consumed without HTTP'
 # The upstream Pusher job must reach Redis only after commit, then remain retryable.
 app php -r '
     $c = (require "site.php")->bootApp()->getContainer();
@@ -321,7 +343,7 @@ app sh -ec '
 '
 
 app php -r 'imagepng(imagecreatetruecolor(128, 128), "/tmp/avatar.png");'
-app curl -fsS -H "Authorization: Token $token" -F avatar=@/tmp/avatar.png http://127.0.0.1/api/users/1/avatar -o /dev/null
+[[ $(app curl -fsS -H "Authorization: Token $token" -F avatar=@/tmp/avatar.png http://127.0.0.1/api/users/1/avatar -o /dev/null -w "%{http_code}") == 200 ]]
 app sh -ec '
     cd public/assets
     test "$(stat -c %a avatars)" = 755
@@ -329,7 +351,7 @@ app sh -ec '
     test "$(stat -c %a:%U "$avatar")" = 644:www-data
     curl -fsS "http://127.0.0.1/assets/$avatar" | cmp - "$avatar"
 '
-echo 'FPM generated public chunks and avatar readable by Nginx'
+echo 'Avatar POST 200, FPM generated public chunks and avatar readable by Nginx'
 
 # Distinct authors avoid serializing on the actor lock before tags are attached.
 app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->enable("flarum-tags");'

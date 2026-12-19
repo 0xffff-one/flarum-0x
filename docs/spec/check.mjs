@@ -8,6 +8,17 @@ import assert from 'node:assert/strict';
 const spec = dirname(fileURLToPath(import.meta.url));
 const root = resolve(spec, '../..');
 const base = resolve(spec, 'site-customizations.md');
+const packageRoot = resolve(root, 'packages');
+const directories = dir => readdirSync(dir, {withFileTypes: true})
+  .filter(entry => entry.isDirectory())
+  .map(entry => resolve(dir, entry.name));
+const forks = directories(packageRoot).flatMap(directories);
+for (const fork of forks) {
+  const provenance = resolve(fork, 'UPSTREAM.md');
+  assert(statSync(provenance, {throwIfNoEntry: false})?.isFile()
+    && readFileSync(provenance, 'utf8').trim(), `Missing or empty UPSTREAM.md in ${basename(fork)}`);
+}
+
 const delta = process.argv[2] || resolve(spec, 'changes/flarum-2-site.md');
 
 function read(path) {
@@ -143,7 +154,7 @@ for (const entry of manifest.patches) {
 assert.equal(pendingMigrations, 0, "Move vendor migrations to the site runner");
 
 console.log(
-  `OK: prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs, ` +
+  `OK: ${forks.length} fork records, prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs, ` +
   `${changed.size} covered IDs, ${manifest.patches.length} patches ` +
   `(candidate=${counts.candidate}, verified=${counts.verified}, retained=${counts.retained}; ` +
   `${pendingMigrations} pending vendor-migration remediation)`
