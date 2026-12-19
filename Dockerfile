@@ -1,10 +1,10 @@
 FROM nginx:1.30.1-alpine3.23 AS nginx-keys
 FROM php:8.5-fpm-alpine AS platform
 COPY --from=nginx-keys /etc/apk/keys/nginx_signing.rsa.pub /etc/apk/keys/
-RUN apk add --no-cache curl freetype gmp libpng libjpeg-turbo libzip redis supervisor \
+RUN apk add --no-cache curl freetype gmp libpng libjpeg-turbo libwebp libzip redis supervisor \
     && apk add --no-cache -X "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" nginx=1.30.9-r1 \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS freetype-dev gmp-dev libjpeg-turbo-dev libpng-dev libzip-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS freetype-dev gmp-dev libjpeg-turbo-dev libwebp-dev libpng-dev libzip-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j4 gd gmp pdo_mysql exif zip pcntl \
     && pecl install apcu-5.1.28 && docker-php-ext-enable apcu \
     && apk del .build-deps

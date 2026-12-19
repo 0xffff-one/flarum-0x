@@ -22,6 +22,9 @@ foreach (['flarum-assets' => 'assets', 'flarum-avatars' => 'assets/avatars'] as 
     $filesystem->disk($disk, static function (Paths $paths, UrlGenerator $url) use ($config, $path) {
         return [
             'root' => "$paths->public/$path",
+            'visibility' => 'public',
+            'directory_visibility' => 'public',
+            'permissions' => ['file' => ['public' => 0644], 'dir' => ['public' => 0755]],
             'url' => empty($config['cdnUrl']) ? $url->to('forum')->path($path) : rtrim($config['cdnUrl'], '/').'/'.$path,
         ];
     });

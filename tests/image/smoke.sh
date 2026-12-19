@@ -176,6 +176,64 @@ app php -r '
     echo "Redis cache and isolated queue passed",PHP_EOL;
 '
 
+# The disposable cache DB must retain unrelated keys across both release steps.
+app redis-cli set release-sentinel "$name" | grep -qx OK
+flush_stats() { app redis-cli info commandstats | sed -n '/^cmdstat_flush/p'; }
+flush_before=$(flush_stats)
+locale_mode=$(app stat -c %a /data/flarum/storage/locale)
+app /start-app.sh publish-assets
+[[ $(app redis-cli get release-sentinel) == "$name" ]]
+revisions() { sql "select file,revision from test_asset_revisions where file like 'js/%' order by file"; }
+before=$(revisions)
+[[ -n $before ]]
+app rm -r public/assets/js
+[[ $(revisions) == "$before" ]]
+app /start-app.sh recompile-assets
+[[ $(revisions) == "$before" ]]
+[[ $(app redis-cli get release-sentinel) == "$name" ]]
+[[ $(flush_stats) == "$flush_before" ]]
+[[ $(app stat -c %a /data/flarum/storage/locale) == "$locale_mode" ]]
+app curl -fsS http://127.0.0.1/ -o /dev/null
+app sh -ec '
+    cd public/assets
+    for dir in $(find js -type d); do test "$(stat -c %a "$dir")" = 755; done
+    for file in forum.js $(find js -name "*.js") xslt-polyfill/xslt-polyfill.min.js xslt-polyfill/dist/xslt-wasm.js; do
+        test -s "$file"
+        test "$(stat -c %a "$file")" = 644
+        test "$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1/assets/$file")" = 200
+    done
+    echo "Nginx served forum.js, XSLT and $(find js -name "*.js" | wc -l) rebuilt chunks"
+'
+docker exec -i -u www-data "$name" sh -ec 'while read -r file revision; do test -s "public/assets/$file"; done' <<< "$before"
+echo 'Redis sentinel, flush counters and DB revisions preserved'
+
+# Force the FPM worker to create directories, independent of CLI publication.
+app rm -r public/assets/js
+app php -r '
+    $c = (require "site.php")->bootApp()->getContainer();
+    foreach ($c->make(Flarum\Frontend\AssetManager::class)->all() as $assets) {
+        $c->make(Flarum\Settings\SettingsRepositoryInterface::class)->set("assets_dirty.".$assets->getName(), 1);
+    }'
+app curl -fsS http://127.0.0.1/ -o /dev/null
+app sh -ec '
+    cd public/assets
+    test "$(stat -c %a:%U js)" = 755:www-data
+    chunk=$(find js -name "*.js" | head -1)
+    test "$(stat -c %a:%U "$chunk")" = 644:www-data
+    curl -fsS "http://127.0.0.1/assets/$chunk" | cmp - "$chunk"
+'
+
+app php -r 'imagepng(imagecreatetruecolor(128, 128), "/tmp/avatar.png");'
+app curl -fsS -H "Authorization: Token $token" -F avatar=@/tmp/avatar.png http://127.0.0.1/api/users/1/avatar -o /dev/null
+app sh -ec '
+    cd public/assets
+    test "$(stat -c %a avatars)" = 755
+    avatar=$(find avatars -name "*.webp" | head -1)
+    test "$(stat -c %a:%U "$avatar")" = 644:www-data
+    curl -fsS "http://127.0.0.1/assets/$avatar" | cmp - "$avatar"
+'
+echo 'FPM generated public chunks and avatar readable by Nginx'
+
 # Distinct authors avoid serializing on the actor lock before tags are attached.
 app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->enable("flarum-tags");'
 tag=$(sql 'select id from test_tags where parent_id is null and position is not null order by position limit 1')

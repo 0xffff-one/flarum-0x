@@ -40,7 +40,7 @@ export default class PasskeySettings extends Component<ComponentAttrs, IState> {
         ) : (
           <div className="PasskeysList">{listItems(this.generatePasskeysList(passkeys).toArray(), 'div')}</div>
         )}
-        <AddPasskeyButton />
+        <AddPasskeyButton>{app.translator.trans('hikarilan-passkey-login.forum.user.settings.passkeys.add-new-passkey')}</AddPasskeyButton>
       </FieldSet>
     );
   }
