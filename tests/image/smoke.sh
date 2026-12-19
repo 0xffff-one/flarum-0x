@@ -112,6 +112,50 @@ echo 'Sitemap includes the discussion and excludes profiles'
 app sh -ec 'grep -l flarum0x-site-fancybox public/assets/forum*.js >/dev/null'
 echo 'Site initializer delivered'
 
+# First unread notification across a deleted tail, followed by a contiguous post.
+app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->enable("flarum-subscriptions");'
+sql "replace into test_settings (\`key\`,value) values ('mail_from','noreply@example.invalid');
+insert into test_users (id,username,email,password,is_email_confirmed,joined_at)
+values (90,'Follower','follower@example.invalid','disabled',1,now()),
+       (91,'Behind','behind@example.invalid','disabled',1,now()),
+       (92,'Inside','inside@example.invalid','disabled',1,now()),
+       (93,'Ahead','ahead@example.invalid','disabled',1,now());
+update test_discussions set allocated_number=102 where id=1"
+reply 103
+sql "insert into test_discussion_user (user_id,discussion_id,subscription,last_read_post_number,last_read_at)
+values (90,1,'follow',103,now()),(91,1,'follow',102,now()),
+       (92,1,'follow',105,now()),(93,1,'follow',107,now());
+update test_discussions set allocated_number=106 where id=1"
+alerts() {
+    sql "select count(*) from test_notifications where user_id=90 and type='newPost' and subject_id=1 and is_deleted=0 and read_at is null"
+}
+reply 107
+echo "Unread after gap: $(alerts)"
+[[ $(sql "select group_concat(user_id order by user_id) from test_notifications where subject_id=1 and type='newPost' and user_id between 90 and 93 and is_deleted=0") == 90,92 ]]
+[[ $(alerts) == 1 ]]
+reply 108
+[[ $(alerts) == 1 ]]
+sql "update test_notifications set read_at=now() where user_id=90;
+update test_discussion_user set last_read_post_number=108 where user_id=90"
+reply 109
+[[ $(alerts) == 1 ]]
+echo 'First unread, duplicate suppression and contiguous reply passed'
+
+# Isolated network, no TLS listener on loopback.
+sql "replace into test_settings (\`key\`,value) values
+('flarum-pusher.app_key','test'),('flarum-pusher.app_secret','isolated'),
+('flarum-pusher.app_id','1234'),('flarum-pusher.server_hostname','127.0.0.1')"
+app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->enable("flarum-pusher");'
+post discussions '{"data":{"type":"discussions","attributes":{"title":"Offline broadcast","content":"Committed topic"}}}'
+[[ $(sql "select count(*) from test_discussions where title='Offline broadcast' and first_post_id is not null") == 1 ]]
+sql "update test_notifications set read_at=now() where user_id=90;
+update test_discussion_user set last_read_post_number=109 where user_id=90"
+reply 110
+[[ $(alerts) == 1 ]]
+[[ $(sql 'select count(*) from test_posts where discussion_id=1 and number=110') == 1 ]]
+echo 'Pusher outage: topic, reply and in-app notification committed'
+docker exec -i -u www-data "$name" php < "$(dirname "$0")/broadcast.php"
+app php -r '(require "site.php")->bootApp()->getContainer()->make(Flarum\Extension\ExtensionManager::class)->disable("flarum-pusher");'
 # Only the disposable volume is changed here. Start a new CLI process after switching drivers.
 docker exec "$name" php -r '
     $config = require "config.php";
@@ -157,3 +201,24 @@ for round in 1 2 3; do parallel_four open_topic; done
            join test_discussion_tag dt on dt.discussion_id=d.id
            where dt.tag_id=$tag and p.number=1 and d.allocated_number=1 and d.user_id between 2 and 5") == 12 ]]
 echo 'Concurrent tagged discussions: 12 topics, first posts and tag count verified'
+
+# Rehydrate a delayed job after later replies have advanced the discussion.
+sql "insert into test_users (id,username,email,password,is_email_confirmed,joined_at)
+     values (94,'Queued','queued@example.invalid','disabled',1,now());
+     insert into test_discussion_user (user_id,discussion_id,subscription,last_read_post_number,last_read_at)
+     values (94,1,'follow',105,now())"
+app php -r '
+    $c = (require "site.php")->bootApp()->getContainer();
+    $post = Flarum\Post\CommentPost::where("discussion_id", 1)->where("number", 107)->firstOrFail();
+    $queue = $c->make(Illuminate\Contracts\Queue\Queue::class);
+    $queue->push(new Flarum\Subscriptions\Job\SendReplyNotification($post, 107), "", "notify-test");
+    if ($queue->size("notify-test") !== 1) exit(1);'
+queued_alerts() {
+    sql "select count(*) from test_notifications where user_id=94 and type='newPost' and subject_id=1 and is_deleted=0 and json_extract(data,'$.postNumber')=107"
+}
+[[ $(queued_alerts) == 0 ]]
+app php flarum queue:work --queue=notify-test --once --tries=1 --timeout=30 --verbose
+# The subscription job enqueues the alert on the normal queue.
+app php flarum queue:work --stop-when-empty --max-jobs=100 --sleep=0 --tries=1 --timeout=30 --verbose
+[[ $(queued_alerts) == 1 ]]
+echo 'Delayed gap notification consumed via Redis'

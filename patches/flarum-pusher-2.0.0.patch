@@ -1,0 +1,43 @@
+--- a/src/Listener/PushNewPost.php
++++ b/src/Listener/PushNewPost.php
+@@ -28,2 +28,13 @@
+     {
++        $event->post->getConnection()->afterCommit(function () use ($event) {
++            try {
++                $this->broadcast($event);
++            } catch (\Pusher\PusherException|\GuzzleHttp\Exception\GuzzleException $e) {
++                error_log('Pusher post broadcast failed: '.get_class($e));
++            }
++        });
++    }
++
++    private function broadcast(Posted $event): void
++    {
+         $channels = [];
+--- a/src/PusherNotificationDriver.php
++++ b/src/PusherNotificationDriver.php
+@@ -18,3 +18,4 @@
+     public function __construct(
+-        protected Queue $queue
++        protected Queue $queue,
++        protected \Illuminate\Database\ConnectionInterface $connection
+     ) {
+@@ -25,3 +26,10 @@
+         if (count($users)) {
+-            $this->queue->push(new SendPusherNotificationsJob($blueprint, $users));
++            $this->connection->afterCommit(function () use ($blueprint, $users) {
++                try {
++                    $this->queue->push(new SendPusherNotificationsJob($blueprint, $users));
++                } catch (\Pusher\PusherException|\GuzzleHttp\Exception\GuzzleException $e) {
++                    // A synchronous driver delivers here. Async workers keep their retry policy.
++                    error_log('Pusher notification failed: '.get_class($e));
++                }
++            });
+         }
+--- a/src/Provider/PusherProvider.php
++++ b/src/Provider/PusherProvider.php
+@@ -22,3 +22,3 @@
+
+-            $options = [];
++            $options = ['timeout' => 2];
+
