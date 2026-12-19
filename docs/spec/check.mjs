@@ -1,10 +1,12 @@
-// The integration delta covers the whole site; other deltas cover changed IDs.
-import { readFileSync, statSync } from 'node:fs';
+// Single-source spec & patch manifest validator.
+// Category prefixes are declared once in site-customizations.md H2 headings: `## <n>. <name> (<PREFIX>)`.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const spec = dirname(fileURLToPath(import.meta.url));
+const root = resolve(spec, '../..');
 const base = resolve(spec, 'site-customizations.md');
 const delta = process.argv[2] || resolve(spec, 'changes/flarum-2-site.md');
 
@@ -20,24 +22,10 @@ function read(path) {
   return text;
 }
 
-for (const file of ['AGENTS.md', 'README.md']) read(resolve(spec, '../..', file));
-const text = read(delta);
-assert.match(text, /^- Status: \S/m);
-assert.match(text, /^- Date: \d{4}-\d{2}-\d{2}$/m);
-const target = text.match(/^- Target Spec: \[.+?\]\(([^)]+)\)/m);
-assert(target && resolve(dirname(delta), target[1]) === base, 'wrong Target Spec');
-
-const sections = new Map();
-const required = ['ADDED', 'MODIFIED', 'REMOVED', 'Verification Scenarios'];
-const parts = text.split(/^## (.+)$/m);
-for (let i = 1; i < parts.length; i += 2) {
-  assert(!sections.has(parts[i]), `duplicate section: ${parts[i]}`);
-  if (required.includes(parts[i])) sections.set(parts[i], parts[i + 1]);
-}
-assert.deepEqual([...sections.keys()], required);
+for (const file of ['AGENTS.md', 'README.md', 'patches/README.md']) read(resolve(root, file));
 
 function ids(body) {
-  return new Set(body.match(/\b[A-Z]+-\d+\b/g));
+  return new Set(body.match(/\b[A-Z]+-\d{2}\b/g));
 }
 
 function entries(body) {
@@ -53,21 +41,105 @@ function entries(body) {
   return declared;
 }
 
+// 1. Parse canonical category prefixes and current IDs from site-customizations.md.
 const current = read(base);
-const existing = entries(current);
+const canonicalPrefixes = new Set();
+const existing = new Set();
+const currentParts = current.split(/^## (.+)$/m);
+for (let i = 1; i < currentParts.length; i += 2) {
+  const heading = currentParts[i].trim();
+  const body = currentParts[i + 1];
+  const m = heading.match(/^\d+\.\s+.+\(([A-Z]+)\)$/);
+  if (!m) {
+    assert.equal(entries(body).size, 0, `IDs declared outside a canonical category section: ## ${heading}`);
+    continue;
+  }
+  const prefix = m[1];
+  assert(!canonicalPrefixes.has(prefix), `duplicate canonical prefix: ${prefix}`);
+  canonicalPrefixes.add(prefix);
+  const sectionIds = entries(body);
+  assert(sectionIds.size > 0, `empty category section: ## ${heading}`);
+  for (const id of sectionIds) {
+    assert(!existing.has(id), `duplicate declaration: ${id}`);
+    assert(id.startsWith(`${prefix}-`), `ID ${id} does not match section prefix ${prefix} in ## ${heading}`);
+    existing.add(id);
+  }
+}
+assert(canonicalPrefixes.size > 0, 'no canonical category prefixes found in site-customizations.md');
+for (const id of ids(current)) assert(existing.has(id), `unknown current ID: ${id}`);
+
+// 2. Validate delta structure, canonical prefixes, coverage, and verification scenarios.
+const text = read(delta);
+assert.match(text, /^- Status: \S/m);
+assert.match(text, /^- Date: \d{4}-\d{2}-\d{2}$/m);
+const target = text.match(/^- Target Spec: \[.+?\]\(([^)]+)\)/m);
+assert(target && resolve(dirname(delta), target[1]) === base, 'wrong Target Spec');
+
+const sections = new Map();
+const required = ['ADDED', 'MODIFIED', 'REMOVED', 'Verification Scenarios'];
+const parts = text.split(/^## (.+)$/m);
+for (let i = 1; i < parts.length; i += 2) {
+  assert(!sections.has(parts[i]), `duplicate section: ${parts[i]}`);
+  if (required.includes(parts[i])) sections.set(parts[i], parts[i + 1]);
+}
+assert.deepEqual([...sections.keys()], required);
+
 const [added, modified, removed, scenarios] = sections.values();
 const known = new Set(existing);
 for (const id of entries(added)) {
+  const prefix = id.split('-')[0];
+  assert(canonicalPrefixes.has(prefix), `ADDED ID ${id} uses undeclared prefix ${prefix} (allowed: ${[...canonicalPrefixes].join(', ')})`);
   assert(!existing.has(id), `duplicate declaration: ${id}`);
   known.add(id);
 }
 const changed = entries([added, modified, removed].join('\n'));
 assert(changed.size, 'empty delta');
 const tested = ids(scenarios);
-for (const id of ids(current)) assert(existing.has(id), `unknown current ID: ${id}`);
 for (const id of ids(text)) assert(known.has(id), `unknown ID: ${id}`);
 if (basename(delta) === 'flarum-2-site.md') {
   for (const id of existing) assert(changed.has(id), `missing delta: ${id}`);
 }
 for (const id of changed) assert(tested.has(id), `missing scenario: ${id}`);
-console.log(`OK: structure, links, ${existing.size} current IDs, ${changed.size} covered IDs`);
+
+// 3. Validate patches/manifest.json against disk patches and canonical Spec IDs.
+const patchesDir = resolve(root, 'patches');
+const manifestPath = resolve(patchesDir, 'manifest.json');
+assert(statSync(manifestPath, { throwIfNoEntry: false })?.isFile(), 'missing patches/manifest.json');
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+assert(Array.isArray(manifest.patches), 'patches/manifest.json: patches must be an array');
+
+const diskPatches = readdirSync(patchesDir).filter(f => f.endsWith('.patch')).sort();
+const listedPatches = manifest.patches.map(p => p.file).sort();
+assert.deepEqual(listedPatches, diskPatches, 'patches/manifest.json must match patches/*.patch on disk');
+
+const allowedDispositions = new Set(['keep-minimal', 'migrate-to-extender', 'evaluate-extender']);
+let pendingMigrations = 0;
+for (const entry of manifest.patches) {
+  for (const field of ['package', 'version', 'why_not_extender', 'exit_condition', 'verification']) {
+    assert(typeof entry[field] === 'string' && entry[field].trim().length > 0, `${entry.file}: missing ${field}`);
+  }
+  assert(allowedDispositions.has(entry.disposition), `${entry.file}: invalid disposition ${entry.disposition}`);
+  assert(Array.isArray(entry.spec_ids) && entry.spec_ids.length > 0, `${entry.file}: missing spec_ids`);
+  for (const id of entry.spec_ids) {
+    assert(known.has(id), `${entry.file}: unknown spec ID ${id}`);
+  }
+  const diffText = readFileSync(resolve(patchesDir, entry.file), 'utf8');
+  const touchesVendorMigration = /^\+\+\+ b\/migrations\//m.test(diffText);
+  assert.equal(
+    Boolean(entry.adds_vendor_migration),
+    touchesVendorMigration,
+    `${entry.file}: adds_vendor_migration must match diff`
+  );
+  if (touchesVendorMigration) {
+    assert(
+      typeof entry.migration_remediation === 'string' && entry.migration_remediation.trim().length > 0,
+      `${entry.file}: vendor migration requires migration_remediation`
+    );
+    pendingMigrations++;
+  }
+}
+
+console.log(
+  `OK: prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs, ` +
+  `${changed.size} covered IDs, ${manifest.patches.length} registered patches (${pendingMigrations} with pending vendor-migration remediation)`
+);
