@@ -107,12 +107,12 @@ export default class TextEditorButton extends Component {
    * @param displayMode Whether this button is used for block or inline expressions.
    */
   wrapSelection(displayMode = false) {
-    const composerClass = app.composer.body.componentClass;
+    if (!this.attrs.textEditor?.getSelectionRange) return;
+    const composerClass = app.composer?.body?.componentClass;
 
     // Get primary delimiters based on the `aliases_as_primary` setting.
     // If this isn't a native Flarum composer (i.e. it created by an extension),
-    // then we will use BBCode delimiters no matter what because we're
-    // replacing alias delimiters on the fly. This causing wrong cursor location.
+    // insert BBCode directly since its submission path is unknown.
     this.delimiters = getPrimaryDelimiters.bind(this, app.forum, !isFlarumComposer(composerClass))();
 
     // opening tag (left delimiter)

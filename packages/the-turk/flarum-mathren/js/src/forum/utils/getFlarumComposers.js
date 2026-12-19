@@ -11,31 +11,28 @@ const FLARUM_COMPOSER_IDS = [
   'flarum/forum/components/ReplyComposer',
 ];
 
-/**
- * Flarum 2.x loads the native composers lazily as chunks, so their classes are
- * not in the export registry at extension boot. Call back once each one is
- * registered instead of importing the classes eagerly.
- */
+const nativeComposers = new Set();
+
 export function eachFlarumComposer(callback) {
   FLARUM_COMPOSER_IDS.forEach((id) => {
+    const register = (Composer) => {
+      if (!Composer || nativeComposers.has(Composer)) return;
+      nativeComposers.add(Composer);
+      callback(Composer, id.endsWith('/EditPostComposer'));
+    };
+
+    if (!flarum.reg) {
+      register(flarum.core.compat[id.slice('flarum/'.length)]);
+      return;
+    }
+
     const [namespace, moduleId] = flarum.reg.namespaceAndIdFromPath(id);
     const loaded = flarum.reg.checkModule(namespace, moduleId);
-
-    if (loaded) callback(loaded);
-    else flarum.reg.onLoad(namespace, moduleId, callback);
+    if (loaded) register(loaded);
+    else flarum.reg.onLoad(namespace, moduleId, register);
   });
 }
 
-/**
- * Returns the native composer classes that are currently loaded.
- */
-export default function getFlarumComposers() {
-  return FLARUM_COMPOSER_IDS.map((id) => {
-    const [namespace, moduleId] = flarum.reg.namespaceAndIdFromPath(id);
-    return flarum.reg.checkModule(namespace, moduleId) || null;
-  }).filter(Boolean);
-}
-
 export function isFlarumComposer(componentClass) {
-  return getFlarumComposers().indexOf(componentClass) !== -1;
+  return nativeComposers.has(componentClass);
 }

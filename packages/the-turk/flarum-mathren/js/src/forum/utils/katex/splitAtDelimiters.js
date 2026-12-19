@@ -39,6 +39,7 @@ const escapeRegex = function (string) {
 const amsRegex = /^\\begin{/;
 
 const splitAtDelimiters = function (text, delimiters) {
+  if (!delimiters.length) return [{ type: 'text', data: text }];
   let index;
   const data = [];
 

@@ -8,62 +8,18 @@
 import { extend, override } from 'flarum/common/extend';
 
 import app from 'flarum/common/app';
-import Page from 'flarum/common/components/Page';
-import TextEditor from 'flarum/common/components/TextEditor';
 
 import addCopyListener from './addCopyListener';
 import addPostQuoteButton from './addPostQuoteButton';
 import addTextEditorButton from './addTextEditorButton';
 import delimiterReplacer from './utils/katex/delimiterReplacer';
 import getPrimaryDelimiters from './utils/katex/getPrimaryDelimiters';
-import { eachFlarumComposer, isFlarumComposer } from './utils/getFlarumComposers';
+import { eachFlarumComposer } from './utils/getFlarumComposers';
 
 app.initializers.add(
   'the-turk-mathren',
   () => {
-    /**
-     * Replaces delimiters within a text.
-     *
-     * @param text    Text that has delimiters to replace.
-     *                Might contain line breaks in it.
-     * @param reverse True if we're replacing delimiters from
-     *                BBCode `[math]...[/math]` to aliases `$$...$$`.
-     *
-     * @return { string }
-     **/
-    const replaceDelimiters = (text = '', reverse = false, returnAsText = true) => {
-      const span = document.createElement('span');
-
-      // using `span.innerText` destroys line breaks
-      // using `span.innerHTML` introduces security concerns
-      span.textContent = text;
-
-      return delimiterReplacer(span, delimiterReplacerOptions(reverse), returnAsText);
-    };
-
-    /**
-     * Wrapping expressions with `code` should preserve alias delimiters
-     * if `aliases_as_primary` set to true.
-     *
-     * @param element The element that we're seeking code nodes inside.
-     *
-     * @see https://github.com/the-turk/flarum-mathren/issues/27
-     * @see https://github.com/s9e/TextFormatter/issues/166
-     **/
-    const preserveAliasesInCodeTag = (element) => {
-      if (!app.forum.attribute('mathren.aliases_as_primary')) return;
-
-      const codeNodeList = element.querySelectorAll('code');
-
-      // using `c.innerText` destroys line breaks
-      // using `c.innerHTML` introduces security concerns
-      codeNodeList.forEach((c) => {
-        // don't break code highlighting
-        if (c.classList.contains('hljs')) return;
-
-        c.textContent = replaceDelimiters(c.textContent, true);
-      });
-    };
+    const replaceDelimiters = (text, reverse = false) => delimiterReplacer(text, delimiterReplacerOptions(reverse));
 
     /**
      * Options those will be used in `delimiterReplacer()` function.
@@ -113,49 +69,30 @@ app.initializers.add(
     // Hook into global copy handler to modify behavior on `.katex` elements.
     addCopyListener();
 
-    extend(Page.prototype, ['oncreate', 'onupdate'], () => preserveAliasesInCodeTag(document));
-
-    // Replace alias delimiters with BBCode delimiters in preview mode
-    // so the `TextFormatter` can render them using BBCode definitions.
-    if (s9e && s9e.TextFormatter) {
-      override(s9e.TextFormatter, 'preview', function (original, preview, element) {
-        original(replaceDelimiters(preview), element);
-        preserveAliasesInCodeTag(element);
+    // Never rewrite rendered code nodes. Even literal BBCode can be a code sample.
+    if (window.s9e?.TextFormatter) {
+      override(s9e.TextFormatter, 'preview', function (original, preview, ...args) {
+        return original(replaceDelimiters(preview), ...args);
       });
     }
 
-    // Replace alias delimiters with BBCode delimiters `onsubmit`
-    // because they must be saved with BBCode delimiters. Keep in mind that
-    // we strictly need BBCode tags (and their `ignoreTags()` method) to support Markdown.
-    eachFlarumComposer((composer) => {
-      override(composer.prototype, 'onsubmit', function (original) {
-        this.composer.fields.content(replaceDelimiters(this.composer.fields.content()));
-        original();
+    eachFlarumComposer((Composer, isEdit) => {
+      // Both core versions seed the content stream and dirty check from
+      // originalContent before the editor driver (async in 2.x) is built.
+      if (isEdit) {
+        extend(Composer, 'initAttrs', function (_, attrs) {
+          if (attrs.originalContent && app.forum.attribute('mathren.aliases_as_primary')) {
+            attrs.originalContent = replaceDelimiters(attrs.originalContent, true);
+            attrs.post.editedContent = attrs.originalContent;
+          }
+        });
+      }
+
+      // Only serialize the outgoing copy. A rejected save must leave the editor intact.
+      extend(Composer.prototype, 'data', function (data) {
+        if (typeof data.content === 'string') data.content = replaceDelimiters(data.content);
       });
     });
-
-    // Replace BBCode delimiters with alias delimiters if `aliases_as_primary` set to true.
-    extend(TextEditor.prototype, 'oncreate', function (original, vnode) {
-      const $textarea = vnode.dom.querySelector('textarea');
-      const composerClass = app.composer.body.componentClass;
-
-      if (!isFlarumComposer(composerClass)) {
-        // If this isn't a native Flarum composer (i.e. it created by an extension)
-        // then we will replace alias delimiters with BBCode ones on the fly.
-        // Because it seems there is no way to manipulate their `onsubmit` call
-        // as we did for native Flarum composers above.
-        $textarea.addEventListener('input', function () {
-          $textarea.value = replaceDelimiters($textarea.value);
-        });
-      } else {
-        // This is a native Flarum composer and its BBCode delimiters should be
-        // replaced with alias delimiters if `aliases_as_primary` set to true.
-        // This will take effect on the `EditPostComposer` only at this point
-        // because other native composers are empty by default.
-        if (!app.forum.attribute('mathren.aliases_as_primary')) return;
-        $textarea.value = replaceDelimiters(this.value, true);
-      }
-    });
   },
-  -500 // since we're overriding things...
+  -500
 );
