@@ -1,13 +1,16 @@
 # Vendor Patches & Candidate Build
 
-本目录只承载 **L3 最小 Vendor Patch**。每条补丁的 Spec ID、处置方向、不可替代理由、退出条件与验证入口以 [`manifest.json`](manifest.json) 为单一真源，由 `node docs/spec/check.mjs` 强制校验。
+本目录只承载 **L3 最小 Vendor Patch**。每条补丁的 Spec ID、三态处置（`candidate` / `verified` / `retained`）、不可替代理由、重开/退出条件与验证入口以 [`manifest.json`](manifest.json) 为单一真源，由 `node docs/spec/check.mjs` 强制校验。
 
 ## 选型阶梯与准入规则
 
-1. **优先官方出口与无条件加载的站点代码**：能通过 L1（根 `extend.php` / `resources/extend.php` 声明式配置）或 L2（仓根 `src/{Asset,Feature,Security,Core}/` 的 DI 覆写、模型事件、监听器替换 + 仓根 `migrations/`）实现的定制，不进入本目录。
-2. **补丁必登记**：任何新增或保留的 `*.patch` 必须在 `manifest.json` 登记合法 Spec ID（须命中 `docs/spec/site-customizations.md` 声明的 5 组前缀）、为什么 L1/L2 不可行、退出条件与回归测试；`apply.sh` 继续保留版本强锁、`upstream.sha256`、`--fuzz=0`、`patched.sha256` 与 `php -l`。
-3. **禁止新增 vendor 迁移**：不得在 patch 中向 `vendor/*/migrations/` 塞入新的迁移文件。当前清单中标为 `adds_vendor_migration: true` 的遗留项须按 `migration_remediation` 迁至仓根 `migrations/` 后方可合入 `main`。
-4. **上游升级动作**：先跑回归测试判断哪些补丁已被上游修复可直接删除，仅对 `keep-minimal` 的核心发帖补丁做最小 rebase 并刷新摘要。
+1. **优先官方出口与根级站点代码**：能通过 L1（根 `extend.php` / `resources/extend.php` 声明式配置）或 L2（仓根 `src/{Asset,Feature,Security,Core}/` 的容器覆写、模型事件、监听器替换 + 独立 `site_migrations` 执行器）实现的定制，不进入本目录。
+2. **三态治理**：
+   - `candidate`：静态源码已找到官方出口，待真实运行时与负对照验证后移除；
+   - `verified`：替代实现已通过真实运行时与负对照验证（收尾时随补丁一并删除）；
+   - `retained`：因缺少官方 hook、并发敏感或安全路径未闭合而明确保留，必须写清 `reopen_condition`。
+3. **禁止新增 vendor 迁移**：不得在 patch 中向 `vendor/*/migrations/` 塞入新的迁移文件。当前清单中标为 `adds_vendor_migration: true` 的遗留项须迁至仓根 `migrations/`（由独立站点迁移执行器管理）后方可合入 `main`。
+4. **上游升级动作**：先跑回归测试判断哪些补丁已被上游修复可直接删除，仅对 `retained` 的最小补丁做 rebase 并刷新 `upstream.sha256` / `patched.sha256`。
 
 ## Reproduce
 

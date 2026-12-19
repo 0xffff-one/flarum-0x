@@ -4,10 +4,11 @@
   "policy": {
     "ladder": [
       "L1-config-or-extender",
-      "L2-unconditional-site-code",
+      "L2-root-site-code",
       "L3-minimal-vendor-patch",
       "L4-vendored-fork"
     ],
+    "dispositions": ["candidate", "verified", "retained"],
     "forbid_vendor_migrations": true
   },
   "patches": [
@@ -16,11 +17,12 @@
       "package": "flarum/core",
       "version": "v2.0.2",
       "spec_ids": ["CORE-02"],
-      "disposition": "keep-minimal",
+      "disposition": "retained",
       "why_not_extender": "Eloquent Post::performInsert and HasHooks::createAction have no official Flarum 2 extender hook; Post model cannot be swapped via container binding.",
       "adds_vendor_migration": true,
-      "migration_remediation": "Move 2023_10_22_235959_allocate_post_numbers.php out of vendor/flarum/core/migrations/ into root migrations/pre-core/ executed before core migrations.",
-      "exit_condition": "Upstream Flarum core ships transactional post-number allocation and actor/discussion create serialization, or exposes an official hook around Post::performInsert and createAction.",
+      "migration_remediation": "Move 2023_10_22_235959_allocate_post_numbers.php out of vendor/flarum/core/migrations/ into root migrations/pre-core/ driven by the independent site_migrations runner.",
+      "reopen_condition": "Re-evaluate if upstream Flarum core ships transactional post-number allocation or exposes official hooks around Post::performInsert and createAction.",
+      "exit_condition": "Upstream Flarum core provides native transactional post-number allocation and actor/discussion create serialization.",
       "verification": "bash tests/image/smoke.sh && CORE-02 concurrent posting / RR snapshot / veto rollback suite"
     },
     {
@@ -28,67 +30,69 @@
       "package": "flarum/tags",
       "version": "v2.0.2",
       "spec_ids": ["CORE-02"],
-      "disposition": "migrate-to-extender",
-      "why_not_extender": "Verified replaceable in L2: Discussion\\Event\\Saving fires after DiscussionResourceFields permission/count validation, inside createAction transaction after users lock, and before tags()->sync().",
+      "disposition": "retained",
+      "why_not_extender": "Patch locks validated $newTagIds immediately before tags()->sync(); Discussion\\Event\\Saving only sees raw request data and has not yet passed an equivalent multi-tag/edit concurrency matrix.",
       "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once migrated to L2 Discussion\\Event\\Saving listener in src/Core/ before merging to main.",
+      "reopen_condition": "Migrate to L2 only after an independent multi-tag, reverse-order, duplicate-ID, and edit-discussion concurrency matrix proves zero-deadlock equivalence.",
+      "exit_condition": "Remove patch once L2 equivalence matrix passes or upstream flarum/tags locks tags before sync.",
       "verification": "bash tests/image/smoke.sh && concurrent same-tag discussion creation suite"
-    },
-    {
-      "file": "flarum-pusher-2.0.0.patch",
-      "package": "flarum/pusher",
-      "version": "v2.0.0",
-      "spec_ids": ["CORE-04"],
-      "disposition": "migrate-to-extender",
-      "why_not_extender": "Verified replaceable in L2: Pusher\\Pusher, PusherNotificationDriver, and Listener\\PushNewPost are all container-resolved and can be extended/rebound in src/Core/ via root extend.php.",
-      "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once migrated to L2 ServiceProvider/DI overrides in src/Core/ before merging to main.",
-      "verification": "bash tests/image/smoke.sh && Pusher outage / rollback / Redis notification suite"
-    },
-    {
-      "file": "flarum-subscriptions-2.0.1.patch",
-      "package": "flarum/subscriptions",
-      "version": "v2.0.1",
-      "spec_ids": ["CORE-04"],
-      "disposition": "migrate-to-extender",
-      "why_not_extender": "Verified replaceable in L2: SendNotificationWhenReplyIsPosted is a container-resolved class-string listener and can be rebound in src/Core/ to dispatch a gap-aware SendReplyNotification subclass.",
-      "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once migrated to L2 listener binding in src/Core/ before merging to main, or when upstream flarum/subscriptions handles post-number gaps.",
-      "verification": "bash tests/image/smoke.sh && post-number gap (103->107->108) notification suite"
     },
     {
       "file": "flarum-core-2.0.2-avatar-public-only.patch",
       "package": "flarum/core",
       "version": "v2.0.2",
       "spec_ids": ["SEC-02"],
-      "disposition": "migrate-to-extender",
-      "why_not_extender": "Verified replaceable in L2: remote avatar URLs enter UserResource::applyToken through RegistrationToken::$user_attributes (Eloquent model), so RegistrationToken creating/retrieved hooks in src/Security/ strip avatar_url* before import.",
+      "disposition": "retained",
+      "why_not_extender": "RegistrationToken hooks only cover new signups; FoF OAuth account linking and auto-association can dispatch ApplyProviderAvatar -> AvatarDownloader directly without a token.",
       "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once migrated to L2 RegistrationToken model hooks in src/Security/ before merging to main.",
-      "verification": "bash tests/image/smoke.sh && SEC-02 remote avatar skip (new & persisted token) / local upload check"
+      "reopen_condition": "Migrate to L2 once three-layer protection (fof-oauth.disable_avatars + RegistrationToken hooks + AvatarDownloader site guard) passes zero-DNS/HTTP egress verification across signup, link, auto-link, persisted token, and queued job paths.",
+      "exit_condition": "Remove patch after full-path zero-egress L2 verification passes or upstream guarantees pinned DNS and bounded redirects.",
+      "verification": "bash tests/image/smoke.sh && SEC-02 full-path zero-egress avatar test"
     },
     {
       "file": "fof-first-post-approval-2.0.0.patch",
       "package": "fof/first-post-approval",
       "version": "2.0.0",
       "spec_ids": ["CORE-03"],
-      "disposition": "migrate-to-extender",
-      "why_not_extender": "Verified replaceable in L2: CountPostApprovals is a container-resolved class-string listener and can be rebound in src/Core/, while the column migration moves to root migrations/post/.",
+      "disposition": "candidate",
+      "why_not_extender": "Candidate L2 replacement via container binding on CountPostApprovals plus root migrations/post/ managed by the independent site_migrations runner; pending full container-dispatched runtime verification.",
       "adds_vendor_migration": true,
-      "migration_remediation": "Move first_post_approval_counted column migration into root migrations/post/ and delete this vendor patch before merging to main.",
-      "exit_condition": "Remove patch once migrated to L2 listener binding + root migrations/post/ before merging to main.",
-      "verification": "bash tests/image/smoke.sh && concurrent approval idempotency test"
+      "migration_remediation": "Move first_post_approval_counted column migration into root migrations/post/ under the independent site_migrations runner and delete this vendor patch in Batch B.",
+      "exit_condition": "Remove patch once Batch B container-dispatched idempotency and migration tests pass.",
+      "verification": "bash tests/image/smoke.sh && container-dispatched concurrent approval idempotency test"
+    },
+    {
+      "file": "flarum-pusher-2.0.0.patch",
+      "package": "flarum/pusher",
+      "version": "v2.0.0",
+      "spec_ids": ["CORE-04"],
+      "disposition": "candidate",
+      "why_not_extender": "Candidate L2 replacement via container overrides on Pusher, PusherNotificationDriver, and Listener\\PushNewPost; pending real event-dispatch runtime and timeout split verification.",
+      "adds_vendor_migration": false,
+      "exit_condition": "Remove patch once Batch C real-dispatch broadcast, rollback, and outage tests pass.",
+      "verification": "bash tests/image/smoke.sh && real-dispatch Pusher outage / rollback / Redis notification suite"
+    },
+    {
+      "file": "flarum-subscriptions-2.0.1.patch",
+      "package": "flarum/subscriptions",
+      "version": "v2.0.1",
+      "spec_ids": ["CORE-04"],
+      "disposition": "candidate",
+      "why_not_extender": "Candidate L2 replacement via container binding on SendNotificationWhenReplyIsPosted dispatching a gap-aware Job; pending Posted/PostWasApproved, queue compat, and NotificationSyncer history regression checks.",
+      "adds_vendor_migration": false,
+      "exit_condition": "Remove patch once Batch C gap-notification and NotificationSyncer history regression checks pass.",
+      "verification": "bash tests/image/smoke.sh && post-number gap (103->107->108) and history preservation suite"
     },
     {
       "file": "fof-upload-2.1.2.patch",
       "package": "fof/upload",
       "version": "2.1.2",
       "spec_ids": ["FEATURE-03"],
-      "disposition": "migrate-to-extender",
-      "why_not_extender": "Verified replaceable in L2: Manager, FileRepository, and MarkdownImageTemplate are all container-resolved in FoF\\Upload providers and can be rebound via thin subclasses in src/Feature/.",
+      "disposition": "candidate",
+      "why_not_extender": "Candidate L2 replacement via container bindings on Manager, FileRepository, and MarkdownImageTemplate; pending full-boot Util singleton and real UploadHandler pre-storage SVG rejection verification.",
       "adds_vendor_migration": false,
-      "exit_condition": "Remove patch once migrated to L2 DI bindings in src/Feature/ before merging to main.",
-      "verification": "bash tests/image/smoke.sh && Upload prefix / empty alt / SVG rejection tests"
+      "exit_condition": "Remove patch once Batch D full-boot UploadHandler S3 prefix, empty alt, and pre-storage SVG rejection tests pass.",
+      "verification": "bash tests/image/smoke.sh && full-boot UploadHandler prefix / empty alt / pre-storage SVG rejection tests"
     }
   ]
 }

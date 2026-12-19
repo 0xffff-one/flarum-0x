@@ -112,13 +112,21 @@ const diskPatches = readdirSync(patchesDir).filter(f => f.endsWith('.patch')).so
 const listedPatches = manifest.patches.map(p => p.file).sort();
 assert.deepEqual(listedPatches, diskPatches, 'patches/manifest.json must match patches/*.patch on disk');
 
-const allowedDispositions = new Set(['keep-minimal', 'migrate-to-extender', 'evaluate-extender']);
+const allowedDispositions = new Set(['candidate', 'verified', 'retained']);
+const counts = { candidate: 0, verified: 0, retained: 0 };
 let pendingMigrations = 0;
 for (const entry of manifest.patches) {
   for (const field of ['package', 'version', 'why_not_extender', 'exit_condition', 'verification']) {
     assert(typeof entry[field] === 'string' && entry[field].trim().length > 0, `${entry.file}: missing ${field}`);
   }
   assert(allowedDispositions.has(entry.disposition), `${entry.file}: invalid disposition ${entry.disposition}`);
+  counts[entry.disposition]++;
+  if (entry.disposition === 'retained') {
+    assert(
+      typeof entry.reopen_condition === 'string' && entry.reopen_condition.trim().length > 0,
+      `${entry.file}: retained patch requires reopen_condition`
+    );
+  }
   assert(Array.isArray(entry.spec_ids) && entry.spec_ids.length > 0, `${entry.file}: missing spec_ids`);
   for (const id of entry.spec_ids) {
     assert(known.has(id), `${entry.file}: unknown spec ID ${id}`);
@@ -141,5 +149,7 @@ for (const entry of manifest.patches) {
 
 console.log(
   `OK: prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs, ` +
-  `${changed.size} covered IDs, ${manifest.patches.length} registered patches (${pendingMigrations} with pending vendor-migration remediation)`
+  `${changed.size} covered IDs, ${manifest.patches.length} patches ` +
+  `(candidate=${counts.candidate}, verified=${counts.verified}, retained=${counts.retained}; ` +
+  `${pendingMigrations} pending vendor-migration remediation)`
 );
