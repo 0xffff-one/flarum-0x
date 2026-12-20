@@ -18,3 +18,15 @@ Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm build:2.x` in
 `js/dist-2.x/` for 2.x. Retire the legacy controllers, serializers and build
 after the 2.x rollback window closes. Replace this fork once the upstream
 release passes the same history, authorization and archive checks.
+
+## Revision lifecycle
+
+Rollback uses the 1.x EditPost command or the 2.x internal post PATCH as
+the requesting actor. Both enforce core edit rules and dispatch Saving and
+Revised. The transaction verifies the previous source and new marker before
+linking the target revision to the marker. Deletion with selfDeleteEditHistory
+depends on post ownership, regardless of who wrote the selected revision.
+
+The isolated image smoke test runs tests/image/diff.php against the registered
+2.x routes. It checks pagination links and page contents, rollback history,
+transaction failure and author-only deletion.

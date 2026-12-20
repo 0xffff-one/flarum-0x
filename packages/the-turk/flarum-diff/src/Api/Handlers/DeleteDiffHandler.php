@@ -31,7 +31,7 @@ class DeleteDiffHandler implements RequestHandlerInterface
             return new JsonResponse(['errors' => [['status' => '404', 'code' => 'not_found']]], 404);
         }
 
-        $isSelf = $actor->id === $diff->actor_id;
+        $isSelf = $actor->id === $post->user_id;
         $allowed = $actor->can('deleteEditHistory') || ($isSelf && $actor->can('selfDeleteEditHistory'));
         if (! $allowed) {
             return new JsonResponse(['errors' => [['status' => '403', 'code' => 'permission_denied']]], 403);

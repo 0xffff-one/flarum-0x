@@ -402,3 +402,5 @@ app php flarum queue:work --stop-when-empty --max-jobs=100 --sleep=0 --tries=1 -
 [[ $(queued_alerts) == 1 ]]
 [[ $(sql "select count(*) from test_notifications where user_id=90 and type='newPost' and subject_id=1 and is_deleted=0 and read_at is not null and json_extract(data,'$.postNumber')=107") == 1 ]]
 echo "Redis delayed gap notification delivered, earlier read alert preserved"
+
+docker exec -i -u www-data "$name" php < "$(dirname "$0")/diff.php"

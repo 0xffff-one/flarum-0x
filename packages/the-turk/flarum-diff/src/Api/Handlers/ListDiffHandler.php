@@ -3,10 +3,9 @@
 namespace TheTurk\Diff\Api\Handlers;
 
 use Flarum\Extension\ExtensionManager;
-use Flarum\Formatter\Formatter;
 use Flarum\Http\RequestUtil;
+use Flarum\Http\UrlGenerator;
 use Flarum\Post\Post;
-use Flarum\User\Exception\PermissionDeniedException;
 use Illuminate\Database\ConnectionInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -25,7 +24,7 @@ class ListDiffHandler implements RequestHandlerInterface
 {
     public function __construct(
         protected ConnectionInterface $db,
-        protected Formatter $formatter,
+        protected UrlGenerator $url,
         protected ExtensionManager $extensions,
         protected DiffPresenter $presenter
     ) {
@@ -77,8 +76,6 @@ class ListDiffHandler implements RequestHandlerInterface
         $users = [];
 
         foreach ($rows as $diff) {
-            $deleted = $diff->deleted_at !== null;
-
             $attributes = $this->presenter->attributes($diff);
 
             $relationships = [];
@@ -113,9 +110,23 @@ class ListDiffHandler implements RequestHandlerInterface
             }
         }
 
+        $base = $this->url->to('api')->route('diff.index');
+        $link = static fn (int $start) => $base.'?'.http_build_query([
+            'id' => $postId,
+            'page' => ['offset' => $start, 'limit' => $limit],
+        ], '', '&', PHP_QUERY_RFC3986);
+        $links = ['first' => $link(0)];
+        if ($offset > 0) {
+            $links['prev'] = $link(max(0, $offset - $limit));
+        }
+        if ($hasMore) {
+            $links['next'] = $link($offset + $limit);
+        }
+
         return new JsonResponse([
             'data' => $data,
             'included' => $included,
+            'links' => $links,
             'meta' => ['moreResults' => $hasMore],
         ]);
     }
