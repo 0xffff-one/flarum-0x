@@ -145,7 +145,16 @@ if ($cdnUrl !== null) {
 
 $diskDriver = readEnvOrFile('FLARUM_DISK_DRIVER');
 if ($diskDriver !== null) {
-    $config['disk_driver'] = $diskDriver;
+    $trimmed = trim($diskDriver);
+    if (str_starts_with($trimmed, '{')) {
+        $decoded = json_decode($trimmed, true);
+        if (!is_array($decoded) || array_is_list($decoded)) {
+            fail('FLARUM_DISK_DRIVER JSON must be an object mapping disk names to drivers');
+        }
+        $config['disk_driver'] = $decoded;
+    } else {
+        $config['disk_driver'] = $diskDriver;
+    }
 }
 
 $s3Bucket = readEnvOrFile('FLARUM_S3_BUCKET');

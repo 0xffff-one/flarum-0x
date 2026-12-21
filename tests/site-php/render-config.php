@@ -65,6 +65,7 @@ $outFile = $tmpDir . '/compiled.php';
     'FLARUM_DB_PASSWORD_FILE' => $tmpDir . '/db_pass',
     'FLARUM_REDIS_HOST' => 'redis',
     'FLARUM_REDIS_PASSWORD_FILE' => $tmpDir . '/redis_pass',
+    'FLARUM_DISK_DRIVER' => '{"flarum-avatars":"disk_s3"}',
     'FLARUM_S3_BUCKET' => 'bucket-test',
     'FLARUM_S3_KEY' => 'synthetic-key-111',
     'FLARUM_S3_SECRET_FILE' => $tmpDir . '/s3_secret',
@@ -84,6 +85,7 @@ expect($cfg['url'] === 'https://forum.example.test', 'url mismatch');
 expect($cfg['cdnUrl'] === 'https://cdn.example.test', 'cdnUrl mismatch');
 expect($cfg['database']['password'] === $dbSecret, 'db password mismatch');
 expect($cfg['redisConfig']['password'] === $redisSecret, 'redis password mismatch');
+expect($cfg['disk_driver'] === ['flarum-avatars' => 'disk_s3'], 'disk_driver map mismatch');
 expect($cfg['disk_s3_config']['secret'] === $s3Secret, 's3 secret mismatch');
 expect($cfg['fetch_image_size_allow_list'] === ['static.example.test', 'cdn.example.test'], 'allowList mismatch');
 expect($cfg['prefetchUrlList'] === ['https://cdn.example.test', 'https://static.example.test'], 'prefetchUrlList mismatch');
