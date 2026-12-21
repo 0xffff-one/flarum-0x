@@ -157,25 +157,39 @@ a {
   }
 }
 
-// iOS standalone WebClip (iOS 26.5 / WebKit bug 301994): under default status bar
-// with viewport-fit=cover, scrolled content renders behind the status bar while
-// env(safe-area-inset-top) reports 0px. Compute the occluded top from lvh - svh
-// and extend the fixed mobile navigation bar across the overhang.
+.OxStatusBarCap {
+  display: none;
+}
+
+// iOS standalone WebClip (iOS 26.5 / WebKit bug 301994): Flarum's mobile nav bar
+// (.App-navigation, z-index 1000) is covered along y=0 by three transparent
+// z-index 1001 fixed controls (.App-backControl / .App-titleControl /
+// .App-primaryControl), blocking WebKit's fixedContainerEdges top-edge sampling
+// so scrolled content bleeds behind the status bar. Place a 12px full-width
+// opaque cap at y=0 (inside the 13px top padding of the 46px mobile nav bar,
+// above controls at 1001 and below drawers/modals at 1050) so WebKit extends
+// --header-bg across the status-bar overhang in both light and dark themes.
 @media @phone {
   @media (display-mode: standalone) {
-    :root {
-      --occluded-top: ~"max(env(safe-area-inset-top, 0px), calc(100lvh - 100svh))";
-      --occluded-bottom: ~"env(safe-area-inset-bottom, 0px)";
-    }
-
     .App {
       min-height: 100dvh;
     }
 
+    .OxStatusBarCap {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 12px;
+      background-color: var(--header-bg);
+      z-index: 1002;
+      pointer-events: none;
+    }
+
     .App-navigation {
       position: fixed;
-      top: ~"calc(-1 * var(--occluded-top))";
-      height: ~"calc(var(--header-height-phone) + var(--occluded-top))";
+      top: 0;
     }
 
     .App-primaryControl,
@@ -186,7 +200,7 @@ a {
     }
 
     .App-content {
-      padding-bottom: ~"calc(30px + var(--occluded-bottom))";
+      padding-bottom: ~"calc(30px + env(safe-area-inset-bottom, 0px))";
     }
   }
 }
