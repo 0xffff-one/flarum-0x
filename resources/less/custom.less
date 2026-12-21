@@ -156,3 +156,37 @@ a {
     margin-left: 0;
   }
 }
+
+// iOS standalone WebClip (iOS 26.5 / WebKit bug 301994): under default status bar
+// with viewport-fit=cover, scrolled content renders behind the status bar while
+// env(safe-area-inset-top) reports 0px. Compute the occluded top from lvh - svh
+// and extend the fixed mobile navigation bar across the overhang.
+@media @phone {
+  @media (display-mode: standalone) {
+    :root {
+      --occluded-top: ~"max(env(safe-area-inset-top, 0px), calc(100lvh - 100svh))";
+      --occluded-bottom: ~"env(safe-area-inset-bottom, 0px)";
+    }
+
+    .App {
+      min-height: 100dvh;
+    }
+
+    .App-navigation {
+      position: fixed;
+      top: ~"calc(-1 * var(--occluded-top))";
+      height: ~"calc(var(--header-height-phone) + var(--occluded-top))";
+    }
+
+    .App-primaryControl,
+    .App-titleControl,
+    .App-backControl,
+    :has(> .App-primaryControl ~ .App-primaryControl) {
+      position: fixed !important;
+    }
+
+    .App-content {
+      padding-bottom: ~"calc(30px + var(--occluded-bottom))";
+    }
+  }
+}

@@ -18,6 +18,7 @@ $appleWebClipHead = static function (Document $document): void {
         }
     }
 
+    $document->meta['viewport'] = 'width=device-width, initial-scale=1, viewport-fit=cover';
     $document->head[] = '<meta name="apple-mobile-web-app-capable" content="yes">';
     $document->head[] = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
     if ($title !== '') {
