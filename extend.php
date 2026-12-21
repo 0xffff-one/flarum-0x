@@ -55,7 +55,7 @@ $backendExtenders = [
         return $latestComment && $latestComment->content === $content ? true : null;
     }),
     (new FoF\Sitemap\Extend\Sitemap())->removeResource(FoF\Sitemap\Resources\User::class),
-    (new Extend\Formatter())->render(\Flarum0x\Extend\LegacyXml::class)->render(FormatImgs::class)->configure(ConfigureImgs::class),
+    (new Extend\Formatter())->render(\Flarum0x\Extend\LegacyXml::class)->render(FormatImgs::class)->configure(ConfigureImgs::class)->configure(\Flarum0x\Asset\ConfigureHighlightJs::class),
 ];
 
 $frontendExtenders = require __DIR__.'/resources/extend.php';

@@ -406,4 +406,8 @@ echo "Redis delayed gap notification delivered, earlier read alert preserved"
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/diff.php"
 # ASSET-01: flarum-emoji default CDN must not point at jsdelivr.
 [[ $(app php -r '$c=(require "site.php")->bootApp()->getContainer(); echo $c->make(Flarum\Settings\SettingsRepositoryInterface::class)->get("flarum-emoji.cdn");') == https://cdnjs.cloudflare.com/ajax/libs/twemoji/17.0.2/ ]]
+# ASSET-01: rendered CODE blocks must use local hljs-loader + cdnjs highlight.js, zero jsdelivr.
+code_html=$(app php -r '$c=(require "site.php")->bootApp()->getContainer(); $f=$c->make(Flarum\Formatter\Formatter::class); echo $f->render($f->parse("[code=php]echo 1;[/code]"));')
+[[ "$code_html" == *"/assets/hljs-loader/loader.min.js"* && "$code_html" == *"https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.0/"* && "$code_html" != *"jsdelivr"* ]]
+
 
