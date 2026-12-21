@@ -430,7 +430,10 @@ home_html=$(app curl -fsS http://127.0.0.1/)
 forum_css=$(app curl -fsS http://127.0.0.1/assets/forum.css)
 [[ "$forum_css" == *".LogInButtons{width:240px"* || "$forum_css" == *".LogInButtons { width: 240px"* ]]
 [[ "$forum_css" == *".FoFLogInButton .Button-label{margin-left:0"* || "$forum_css" == *".FoFLogInButton .Button-label { margin-left: 0"* ]]
-echo "Apple Web Clip meta tags and OAuth LogInButtons CSS verified"
+[[ "$home_html" == *'<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'* ]]
+[[ $(grep -o 'name="viewport"' <<< "$home_html" | wc -l) == 1 ]]
+[[ "$forum_css" == *"100lvh - 100svh"* && "$forum_css" == *"display-mode:standalone"* || "$forum_css" == *"display-mode: standalone"* ]]
+echo "Apple Web Clip meta tags, standalone overhang CSS, and OAuth LogInButtons CSS verified"
 
 # SEC-01: legacy multi-hop access_tokens.last_ip_address displays only the leading client IP without mutating DB.
 read -r legacy_token_id auth_token_id auth_token_val <<< "$(app php -r '
