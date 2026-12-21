@@ -9,8 +9,7 @@ The vendored package retains its extension ID and [MIT license](LICENSE).
 
 Flarum 2 exposes settings through ForumResource fields. The 1.x branch uses
 ForumSerializer. Preserve the formatter tags and delimiter aliases used in
-historical posts. The default KaTeX script comes from cdnjs. Verify the
-integrity hash whenever the URL or version changes.
+historical posts. The default KaTeX assets are bundled below.
 
 With pnpm 11, export `PNPM_CONFIG_SHAMEFULLY_HOIST=true` so webpack can resolve the shared Babel loader. Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm build:2.x` in
 `js/`. The version branch in `extend.php` selects `js/dist/` for 1.x and
@@ -34,3 +33,30 @@ Check the editor value against the content stream, the outgoing request and
 stored XML against literal code samples, and the refreshed KaTeX source
 against the original formula. Include historical numbered and unnumbered
 tags. These changes do not migrate existing posts.
+
+## KaTeX 0.16.9
+
+[Official npm tarball](https://registry.npmjs.org/katex/-/katex-0.16.9.tgz)
+from [KaTeX v0.16.9](https://github.com/KaTeX/KaTeX/releases/tag/v0.16.9).
+Verify the archive against the registry integrity value before extraction.
+Copy `dist/katex.min.js`, `dist/katex.min.css`, all of `dist/fonts/` and
+the [MIT license](assets/katex/LICENSE) unchanged into `assets/katex/`.
+The CSS references 20 faces in WOFF2, WOFF and TTF formats.
+
+| Artifact | Integrity |
+| --- | --- |
+| npm archive | `sha512-fsSYjWS0EEOwvy81j3vRA8TEAhQhKiqO+FQaKWp0m39qwOzHVBgAUBIXWj1pB+O2W3fIpNa6Y9KSKCVbfPhyAQ==` |
+| katex.min.js | `sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8` |
+| katex.min.css | `sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV` |
+
+Enable MathRen before publishing assets. Flarum 2 validates even CSS-only
+Less imports against its compiler directories. The forum page therefore
+links the stylesheet directly through the `flarum-assets` disk, following
+its configured asset origin. Font URLs resolve relative to that stylesheet.
+
+Existing database settings override defaults. After publishing, update
+`the-turk-mathren.cdn_katex` to `/assets/extensions/the-turk-mathren/katex/katex.min.js`
+and `the-turk-mathren.sri_katex` to the script integrity above together.
+Invalidate and warm the formatter, then recompile the frontend. Revert
+the URL and integrity together on rollback. Run `node tests/site-js/katex.mjs`
+from the repository root and check a historical formula in a cold browser.

@@ -18,6 +18,8 @@ case ${1:-app} in
     publish-assets)
         umask 022
         php flarum assets:publish
+        test -s public/assets/extensions/the-turk-mathren/katex/katex.min.js
+        test -s public/assets/extensions/the-turk-mathren/katex/katex.min.css
         test -s public/assets/xslt-polyfill/xslt-polyfill.min.js
         test -s public/assets/xslt-polyfill/dist/xslt-wasm.js
         php src/Asset/recompile.php ;;
