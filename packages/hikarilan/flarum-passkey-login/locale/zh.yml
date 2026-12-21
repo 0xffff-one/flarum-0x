@@ -15,7 +15,7 @@ hikarilan-passkey-login:
         help: "Passkey 验证的超时时间，单位为秒。默认值为 60 秒。"
   forum:
     login:
-      with-passkey: "使用 passkey 登录"
+      with-passkey: "使用通行密钥登录"
     user:
       settings:
         passkeys:
