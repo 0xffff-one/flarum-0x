@@ -42,12 +42,12 @@ COPY build/supervisor/supervisor.conf /etc/supervisor.conf
 COPY build/redis/redis.conf /etc/redis/redis.conf
 COPY build/app/start-app.sh build/nginx/start-nginx.sh build/redis/start-redis.sh /
 RUN mkdir -p /data/redis && chown redis:redis /data/redis \
-    && mkdir -p /data/log/nginx /data/flarum/assets/avatars /data/flarum/sitemaps /data/flarum/storage \
+    && mkdir -p /data/log/nginx /data/flarum/assets/avatars /data/flarum/storage/sitemaps \
     && chown nginx:nginx /data/log/nginx \
-    && chown -R www-data:www-data /data/flarum/assets /data/flarum/sitemaps /data/flarum/storage \
+    && chown -R www-data:www-data /data/flarum/assets /data/flarum/storage \
     && ln -s /data/flarum/config.php config.php \
     && ln -s /data/flarum/assets public/assets \
-    && ln -s /data/flarum/sitemaps public/sitemaps
+    && ln -s /data/flarum/storage/sitemaps public/sitemaps
 VOLUME ["/data"]
 ENTRYPOINT []
 CMD ["supervisord", "-c", "/etc/supervisor.conf"]

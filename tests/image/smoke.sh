@@ -411,7 +411,9 @@ code_html=$(app php -r '$c=(require "site.php")->bootApp()->getContainer(); $f=$
 [[ "$code_html" == *"/assets/hljs-loader/loader.min.js"* && "$code_html" == *"https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.0/"* && "$code_html" != *"jsdelivr"* ]]
 echo "ASSET-01: flarum-emoji and hljs-loader CDN overrides verified, zero jsdelivr"
 
-# Verify www-data can build cached sitemaps through public/sitemaps symlink.
+# Verify www-data provisions missing storage/sitemaps on existing volumes and builds cached sitemaps.
+app rm -rf /data/flarum/storage/sitemaps
+app /start-app.sh site-check
 app php -r '$s=(require "site.php")->bootApp()->getContainer()->make(Flarum\Settings\SettingsRepositoryInterface::class); $s->set("fof-sitemap.mode", "cache");'
 app php flarum fof:sitemap:build
 app test -s public/sitemaps/sitemap.xml
