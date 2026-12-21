@@ -1,67 +1,86 @@
-# 0xFFFF 站点定制 · Flarum 1.8.23
+# 0xFFFF 站点定制 · Flarum 2.0.2
 
-- Status: Current（1.8.23 源码基线，非运行验收）
-- Date: 2026-12-19
-- Source: `2f8abb445` · [2.0.2 提案](changes/flarum-2-site.md) · [补丁清单](../../patches/manifest.json)
+- Status: Current（2.0.2 生产基线）
+- Date: 2026-12-21
+- Source: `1396439` · [2.0.2 迁移记录（已验收）](changes/flarum-2-site.md) · [补丁清单](../../patches/manifest.json)
 
 ## 定制分层与真源说明
 
-本文件是站点定制 **5 组分类前缀的唯一真源**（由下方 H2 章节括号声明，并由 `node docs/spec/check.mjs` 强制校验；`flarum-2-site.md` 与 `patches/manifest.json` 只能引用已声明前缀）：
+本文件是站点定制 **5 组分类前缀的唯一真源**（由下方 H2 章节括号声明，并由 `node docs/spec/check.mjs` 强制校验；未来 `docs/spec/changes/` 增量提案与 `patches/manifest.json` 只能引用已声明前缀）：
 
-| 载体层 | 目录 / 位置 | 1.8.23 现状 | 2.0.2 收敛方向 |
-|---|---|---|---|
-| **L1 · 配置与官方 Extender** | `extend.php`、`resources/` | slug / 限流、LESS / head、Redis、本地磁盘与 CDN URL | 接管 Sitemap 排除、Emoji CDN 等官方已开放出口 |
-| **L2 · 站点代码与自有迁移** | `src/{Asset,Feature,Security,Core}/`、`migrations/` | `DiskS3Driver`、`ImageSize`、Fancybox | 由根 `extend.php` 无条件加载（全扩展之后启动、后台不可误关），承接头像拦截、Upload、审批幂等、Pusher、Subscriptions、Tags 加锁；站点迁移归根 `migrations/` |
-| **L3 · 最小 Vendor Patch** | `patches/` + `patches/manifest.json` | core 改码、`fof-upload`、`fof-sitemap`、`composer` sed | 仅保留无官方 hook 的核心发帖事务补丁，且迁移移出 `vendor/` |
-| **L4 · 第三方托管 Fork** | `packages/<vendor>/*` | `flarum/core`、Passkey、Diff、MathRen、PWA | 移除 core 与 PWA fork，仅留无 2.x 官方版的 3 个第三方扩展 |
-| **部署与容器层** | `Dockerfile`、`build/`、`.github/workflows/` | PHP 8.5 兼容、Supervisor、自动发布 | 严格平台检查、非特权分角色启动、审批发布；后续媒体代理（如 imgproxy）归此层同域反代收敛 |
+| 载体层 | 目录 / 位置 | 2.0.2 现状 |
+|---|---|---|
+| **L1 · 配置与官方 Extender** | `extend.php`、`resources/` | 磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、slug / 限流、LESS / `customHead` / Apple Web Clip 与状态栏顶条 |
+| **L2 · 站点代码与自有迁移** | `src/{Asset,Core,Extend,Feature,Security}/`、`migrations/{pre-core,post}/` | 由根 `extend.php` 无条件加载（全扩展之后启动、后台不可误关），承接 `DiskS3Driver`、`ImageSize`、`ConfigureHighlightJs`、头像拦截、Upload、审批幂等、Pusher 与订阅通知、历史 XML 无损修复；站点迁移由独立执行器与 `site_migrations` 表管理 |
+| **L3 · 最小 Vendor Patch** | `patches/` + `patches/manifest.json` | 仅保留 2 条 `CORE-02` `retained` 补丁（核心发帖事务 + 暂留的 5 行 `flarum-tags` 锁），零 vendor 迁移 |
+| **L4 · 第三方托管 Fork** | `packages/<vendor>/*` | 仅留无 2.x 官方版的 3 个扩展（Passkey、Diff、MathRen），单一 2.x 构建链（`flarum-webpack-config@3.0.0` → `js/dist/`），各带 `UPSTREAM.md` |
+| **部署与容器层** | `Dockerfile`、`build/`、`.github/workflows/` | PHP 8.5 + Nginx 1.30.9 + 严格平台检查、非特权分角色启动、无 `FLUSHDB` 定向资产重编译与预热、隔离 PR 验证与审批发布 |
 
 ---
 
 ## 1. 静态资源与媒体交付 (ASSET)
 
-覆盖静态资源 CDN 加速、对象存储驱动、图片尺寸与代理、头像跨域及前端产物交付与启动（部分配置面向跨区域访问体验优化）。
+覆盖静态资源 CDN 加速、对象存储驱动、图片尺寸与代理、头像跨域及前端产物交付与启动。
 
-- **ASSET-01** `[1.8 载体：L3 Vendor 改写]` 仓根 `composer.json` 的 post-install-cmd 用 sed 改 `vendor/flarum/` 下 pusher 和 emoji 的 `js/dist/forum.js` 外链；压缩文本变化可导致静默失配。
-- **ASSET-02** `[1.8 载体：L1/L2 扩展层]` `disk_s3_config` 键存在时注册 `src/Extend/DiskS3/DiskS3Driver.php`；注册不等于选用。assets、avatars 保持本地目录，按 cdnUrl 替换 URL 基址。
-- **ASSET-03** `[1.8 载体：L2 扩展层]` `src/Extend/ImageSize/` 的 ConfigureImgs、FormatImgs 处理 IMG 和 UPL-IMAGE-PREVIEW，留 origsrc，可签名代理；src 硬拼 `?.jpg`，已有查询串有风险。仅白名单主机查尺寸，缺缓存入队 `Job/FetchImageSizeJob.php`，命中按宽补高，已有高度跳过。失败也缓存，读取失败标记后仍可能按尺寸取值。
-- **ASSET-04** `[1.8 载体：L4 Core 改码]` `packages/flarum/core/js/src/common/models/User.tsx` 给可解析头像 URL 追加 `cors=1`，失败保留原值；取色用 anonymous，`js/src/common/helpers/avatar.tsx` 对含标记 URL 同样设置。两个 dist 包均有标记，不代表跨域响应头已验证。
-- **ASSET-05** `[1.8 载体：L4 Core 改码]` `packages/flarum/core/src/Forum/ForumServiceProvider.php` 和 `AdminServiceProvider.php` 分别加载 `js/dist/forum.js`、`js/dist/admin.js`；`src/Formatter/XsltPolyfill.php` 用同目录 xslt-polyfill。`js/package.json` 的 build-0x 额外复制到仓根 `js/dist-core`，不是加载入口；类型另建，未证实产物可复现。
-- **ASSET-06** `[1.8 载体：L4 Core 改码]` `packages/flarum/core/views/frontend/app.blade.php` 用 setTimeout 推迟启动，尾部脚本有机会先执行；解析 JSON、隐藏加载提示，再 load → bootExtensions → boot。启动异常显示错误并重抛；JSON 解析在 try 外，定时器也不保证异步资源就绪。
+- **ASSET-01** `[载体：L2 站点代码]` 无安装期 vendor sed 改写；Pusher 使用上游自带客户端，Emoji 由 `SiteServiceProvider` 将 `flarum-emoji.cdn` 默认值覆写为 `https://cdnjs.cloudflare.com/ajax/libs/twemoji/17.0.2/`（避开 `cdn.jsdelivr.net` 并保留后台覆盖能力）；`s9e` 代码高亮由 `src/Asset/ConfigureHighlightJs.php` 自托管 `/assets/hljs-loader/loader.min.js`（官方 1.0.36，SRI 一致）并将 `data-hljs-url` 指向 `https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.0/`。其余外站前端资源依赖统一登记在 `FEATURE-02` 与 `FEATURE-06`。
+- **ASSET-02** `[载体：L1/L2 站点代码]` `disk_s3_config` 键存在时注册 `src/Extend/DiskS3/DiskS3Driver.php`（适配 Flysystem 3），保留 CDN 回退、本地根与旧对象键，不批量改写历史链接。根 `extend.php` 重定义 `flarum-assets` 与 `flarum-avatars` 磁盘时显式保留公开可见性与八进制权限（`visibility => public`、`directory_visibility => public`、`permissions.file.public => 0644`、`permissions.dir.public => 0755`），确保运行期 PHP 按需编译目录可被 Nginx 直接穿越读取。升级与恢复保留持久卷内站点自带静态资产（`/assets/apple/`、`/assets/assets-retry.umd.js`）；配置独立 `cdnUrl` 时覆盖 Flarum 2 懒加载 JS chunk（`assets/js/*`）与 `xslt-polyfill/dist/xslt-wasm.js`。
+- **ASSET-03** `[载体：L2 站点代码（后续向部署反代层收敛）]` 明确四项运行配置键契约：`fetch_image_size_allow_list`（仅 `http`/`https` 且 host 严格命中时入队探测）、`img_proxy_base`（非空启用签名代理，为空透传原 URL）与签名凭据 `img_proxy_key` / `img_proxy_salt`。格式化器保留原 URL 写入 `origsrc` 并按 `Width(800)` / `Quality(90)` / `FIT` 签发代理 URL（`png`/`jpg` 输出 `jpg`，其余保持原扩展）；尺寸缓存键为 `img-size_<sha256(url)>`，失败标记缓存 8 小时（`28800s`）且不参与计算，尺寸不可用则省略。
+- **ASSET-04** `[载体：上游默认 + L1/L2 核验]` 保留头像显示与取色的匿名跨域一致性；原生满足时不补丁核心，避免重复参数或破坏签名。
+- **ASSET-05** `[载体：部署与构建层 + PHP 按需编译]` 生产镜像不安装 Node 也不在容器内跑 Webpack，直接消费锁定提交的 `js/dist/` 产物。明确区分 `php flarum assets:publish`（复制字体、XSLT polyfill 与扩展静态目录）、定向资产重编译（`/start-app.sh recompile-assets`，不调用会触发 Redis `FLUSHDB` 的 `php flarum cache:clear`）与运行期 PHP 按需编译；发布后通过内网首屏预热核实静态资产 200 可读。
+- **ASSET-06** `[载体：L1/L2 前端扩展层]` 通过 Flarum 2 `flarum.reg` 机制加载扩展与尾部脚本，无旧 Blade 定时补丁；所有挂载 Flarum 2 懒加载核心组件（如 `UserSecurityPage`、`LogInModal`、`DiscussionComposer`）的扩展必须通过 `flarum.reg.onLoad` 延迟挂载并防重复绑定，禁止冷启动同步访问未加载模块的 `prototype`。
 
 ## 2. 社区内容与扩展功能 (FEATURE)
 
 覆盖发帖规则、前端交互定制、上传行为及托管功能扩展。
 
-- **FEATURE-01** `[1.8 载体：L1 扩展层]` `src/Extend/Misc/GenerateCustomSlugWhenSaving.php` 保存讨论时清空 slug。ThrottleApi 对新讨论和新回复，取作者十分钟内 ID 最大的帖子，反解析后与提交内容严格相等才报重复；未限定评论，可能命中事件帖；core `src/Post/CommentPost.php` 读取内容已反解析，存在二次处理风险。`src/Post/PostCreationThrottler.php` 有 postWithoutThrottle 豁免，本站回调本身无此判断。
-- **FEATURE-02** `[1.8 载体：L1/L2 扩展层]` 加载 `resources/less/` 下 post-table.less、custom.less，前置 prefetchUrlList 的 DNS 预取、预连接和原样 customHead；落地页中间件已注释。Fancybox 通过 compat 扩展 CommentPost.oncreate，优先原图，跳过表情、头像及 IP 区图片，依赖外部资源。
-- **FEATURE-03** `[1.8 载体：L3 Vendor Patch]` `composer.json` 注册 `patches/fof-upload-*.patch` 三项（Upload 1.9.1）：Manager 注入 S3 的 fof_upload_prefix，MarkdownImageTemplate 输出空替代文本 `![](URL)`，FileRepository 在净化前拒绝 MIME 小写后以 image/svg 开头的文件；未证明能识别伪装内容。配置要求补丁失败即退出。
-- **FEATURE-04** `[1.8 载体：L4 托管 Fork]` `packages/hikarilan/flarum-passkey-login/src/Controllers/PasskeyAssertionController.php` 按会话用缓存标记挑战已消费，验证后更新序列化凭据并登录；依赖缓存原子性。
-- **FEATURE-05** `[1.8 载体：L4 托管 Fork]` `packages/the-turk/flarum-diff/src/Api/Controllers/ListDiffController.php` 检查 viewEditHistory 后按帖子 ID 取历史；`Commands/RollbackToDiffHandler.php` 区分本人和全局回滚权限。不能据此证明隐藏帖历史也受保护。
-- **FEATURE-06** `[1.8 载体：L4 托管 Fork]` `packages/the-turk/flarum-mathren/extend.php` 配置 KaTeX、行内和块级分隔符及别名，`src/ConfigureTextFormatter.php` 配置格式化；实际设置可能不同。
-- **FEATURE-07** `[1.8 载体：L4 托管 Fork]` `packages/askvortsov/flarum-pwa/src/PushSender.php` 读 VAPID 密钥，发送失败仅 404/410 删订阅；`Api/Controller/AddPushSubscriptionController.php` 按 endpoint 查找，另有数量淘汰。查询未显式限定大小写。
+- **FEATURE-01** `[载体：L1 扩展层]` 根 `extend.php` 保留空 slug 监听（兼容旧链接与中日韩标题）与发帖防重复限流：仅比较作者十分钟内最后一条评论（跳过事件帖），读取已反解析内容不重复 unparse，并尊重 `postWithoutThrottle`。
+- **FEATURE-02** `[载体：L1/L2 前端扩展层]` 加载 `resources/less/{post-table,custom}.less`、可信 `customHead` 与 `resources/js/forum.js`（经 `JsCompiler` 管线与 `flarum.reg.onLoad` 绑定 Fancybox 文档委托，仅包装 HTTP(S) 图片并跳过表情、头像与 IP 区；外站 Fancybox CDN 不可达时退回直接打开原图）。`resources/extend.php` 注入 Apple Web Clip meta/icon 标签、`viewport-fit=cover` 与 `<div class="OxStatusBarCap" aria-hidden="true"></div>`，配合 `custom.less` 在移动端 standalone 模式下以 `12px` 不透明顶条（`z-index: 1002`、`var(--header-bg)`）与 `env(safe-area-inset-bottom, 0px)` 防止状态栏滚动穿透并跟随明暗模式；同时修复注册/登录弹窗 OAuth `.LogInButtons` 排版。
+- **FEATURE-03** `[载体：L2 站点代码]` 通过 `UploadServiceProvider` 保持三项站点行为：S3 上传适配器支持配置 `fof_upload_prefix`、Markdown 图片模板输出空替代文本 `![](URL)`、在任何适配器落盘前按 MIME 类型与 XML 根元素拒绝 SVG（含伪装内容）而不扩大其他文件类型的禁传范围。启动时核验容器及 `Util` 内模板，使用[实际上传链路](../../tests/image/upload.php)验证存储行为。
+- **FEATURE-04** `[载体：L4 托管 Fork]` 托管 Passkey 扩展使用 Flarum 2.x API handlers 与单一 `js/dist/` 产物（`flarum-webpack-config@3.0.0`），保留既有凭据、用户绑定、RP ID、来源约束与单次挑战消费；管理端使用 2.x `registry`，论坛端通过 `flarum.reg.onLoad` 延迟挂载 `UserSecurityPage` 并防重复绑定。
+- **FEATURE-05** `[载体：L4 托管 Fork]` 托管 Diff 扩展使用 Flarum 2.x API handlers、`PostResourceFields` 与单一 `js/dist/` 产物，保留修订、归档及作者关系；列表、序列化与回滚同时检查原帖可见性与操作权限。
+- **FEATURE-06** `[载体：L4 托管 Fork + L2 渲染兼容]` 托管 MathRen 扩展使用 `ForumResourceFields` 与单一 `js/dist/` 产物，保留历史标记和别名不改写正文；渲染前通过 `src/Extend/LegacyXml.php` 对未闭合旧图片与代码块后多余根结束标签做无损只读修复；默认 KaTeX 0.16.9 资产自托管在 `/assets/extensions/the-turk-mathren/katex/`（SRI 校验），外站依赖仅余 `asciimath2tex`（`unpkg`）且不可达时不阻断阅读。
+- **FEATURE-07** `[载体：上游扩展]` 使用官方 `fof/pwa 2.0.1` 与 `minishlink/web-push 11.0.1`，沿用既有 VAPID 密钥对与订阅记录；endpoint 逐字节区分大小写，仅明确过期的 404/410 精确匹配记录可删除，401/403 及超时保留，禁止批量清订阅。
 
 ## 3. 安全、权限与隐私边界 (SEC)
 
 覆盖客户端来源可信链、出站 SSRF 防护、公开索引隐私与用户组授权。
 
-- **SEC-01** `[1.8 载体：L4 Core 改码]` `packages/flarum/core/src/Http/Middleware/ProcessIp.php` 默认 REMOTE_ADDR（缺失用回环），直接采信非假值 HTTP_X_FORWARDED_FOR 全串，不验代理；`src/Api/Serializer/AccessTokenSerializer.php` 仅展示按逗号加空格切分的首项，不清洗存储。存在伪造和分隔符差异。
-- **SEC-02** `[1.8 载体：L4 Core 改码]` `packages/flarum/core/src/User/Command/RegisterUserHandler.php` 导入 avatar_url 仅收 HTTP(S)，拒绝异常数字主机、localhost 及部分非公网 IP 字面量。未保证域名解析和跳转后的地址安全。
-- **SEC-03** `[1.8 载体：L3 Vendor Patch]` `patches/fof-sitemap-1.patch` 从 Sitemap 2.6.1 Provider 去掉 User；不等于限制用户页访问。
-- **SEC-04** `[1.8 载体：配置与数据边界]` core 的 `src/Group/Permission.php` 从 group_permission 映射组授权；扩展开关、顺序和实际授权不在锁文件。[SEO 迁移说明](../fof-seo-upgrade.md) 要求核对新旧 canConfigure 授权，不能假定已迁移。
+- **SEC-01** `[载体：上游默认 + L1 展示兼容 + 部署反代层]` 以 `REMOTE_ADDR` 为准，由部署层 Nginx 通过 `set_real_ip_from` + `real_ip_header X-Forwarded-For` + `real_ip_recursive on` 从可信代理链提取客户端真实 IP；根 `extend.php` 通过 `Extend\ApiResource(AccessTokenResource::class)` 在展示历史多值记录时无损截断首项，不修改数据库原值。
+- **SEC-02** `[载体：L2 站点代码]` 通过 `AvatarServiceProvider` 禁止远程头像导入、保留本地上传。运行时强制 `fof-oauth.disable_avatars` 开启，创建注册令牌前剥离 `avatar_url` / `avatar_url_2x` / `avatar_url_3x`，读取历史令牌时在内存中过滤相同字段；站点绑定的 `DisabledAvatarDownloader` 直接返回空值，覆盖账号关联与历史队列任务。[注册与关联回归测试](../../tests/image/avatar.php)覆盖新旧令牌和禁用策略。
+- **SEC-03** `[载体：L1 官方 Extender + 部署层]` 通过 `fof/sitemap 3.1.0` 官方 `removeResource` Extender 排除用户资源，不依赖后台默认值或 vendor patch；缓存目录持久化至 `www-data` 属主的 `/data/flarum/storage/sitemaps`（`public/sitemaps` 软链），Nginx 同时转发索引和编号分页。
+- **SEC-04** `[载体：配置与数据边界]` 按组维护 `group_permission`，核对扩展、标签范围、上传与 SEO 管理权限；权限迁移缺映射或冲突即停，不扩大默认权限。
 
 ## 4. 核心运行与数据一致性 (CORE)
 
-覆盖核心包来源、并发发帖事务一致性与首帖审核计数语义。
+覆盖核心包来源、并发发帖事务一致性、首帖审核计数与订阅/推送可靠性。
 
-- **CORE-01** `[1.8 载体：L4 Core 托管 Fork]` `composer.json` 从 `packages/*/*` 取本地包，`composer.lock` 的 core 是 dev-main；版本据 `packages/flarum/core/src/Foundation/Application.php`。`src/Http/RouteHandlerFactory.php` 的 toForum、toAdmin 显式接受 `?string`。
-- **CORE-02** `[1.8 载体：待补齐核心事务]` core `src/Discussion/Command/StartDiscussionHandler.php` 先存讨论，首帖异常时捕获 Exception 删除讨论补偿；`src/Post/Command/PostReplyHandler.php` 保存回复，`src/Post/Post.php` 创建时按讨论取最大楼号加一。未见覆盖全程的事务或显式串行锁，不能推定并发安全。
-- **CORE-03** `[1.8 载体：上游扩展]` 仓根 `vendor/clarkwinkelmann/flarum-ext-first-post-approval/src/Listeners/`（锁定 1.0.1）：UnapproveNewPosts 区分新讨论阈值和累计阈值，豁免 firstPostWithoutApproval；CountPostApprovals 不计隐藏帖。
+- **CORE-01** `[载体：上游标准包 + L1 配置]` 使用 Packagist 官方 `flarum/core 2.0.2`（移除 1.8 core fork），`composer.json` 与 `composer.lock` 精确锁版本；`packages/*/*` 仅包含 3 个受管第三方 fork。
+- **CORE-02** `[载体：L3 最小 Vendor Patch（core + 暂留 tags）+ 独立站点迁移执行器]` 讨论与回帖创建在事务内按“用户 → 讨论”顺序加锁，并在权限校验后、关联写入前按 ID 锁定涉及标签以避免外键共享锁升级死锁（`flarum-tags` 5 行补丁暂留，待独立多标签/逆序/编辑并发矩阵证明等价后再评估迁出）。帖子插入在同一事务内锁定讨论行，按 `allocated_number + 1` 分配并推进计数列；插入被 veto 或失败时回滚计数且不遗留空讨论。站点迁移由独立执行器与 `site_migrations` 表驱动（仓根 `migrations/pre-core/`），具备可中断重跑、高水位校验与未完成拒绝启动门禁；删除尾帖不复用已分配楼号。
+- **CORE-03** `[载体：L2 站点代码 + 独立站点迁移 post 阶段]` 使用 `fof/first-post-approval 2.0.0` 并由 `src/Core/CountPostApprovals.php` 保证审核计数并发幂等性（条件更新原子认领与递增同事务、保留 255 上限与隐藏不计数规则）；新增字段由仓根 `migrations/post/` 管理，不向 `vendor/` 塞入迁移文件。
+- **CORE-04** `[载体：L2 站点代码]` 订阅首条未读按上一条留存楼号至当前楼号的半开区间判断，覆盖 `Posted` 与 `PostWasApproved` 两条入口，避免删尾帖、隐藏帖、待审批帖或事件帖留空号后漏通知；连续回复保持去重，且重复投递不得令 `NotificationSyncer` 误将历史提醒标为删除。Pusher 广播和通知派发延后到数据库提交后执行（连接超时 1 秒、总超时 2 秒），网络失败仅记异常类型不阻断发帖/回复，不吞掉数据库/权限异常。
 
 ## 5. 基础设施、容器与发布运维 (OPS)
 
-覆盖 Redis 运行面、容器镜像与进程权限、CI 验证与发布审批。
+覆盖 Redis 运行面、容器镜像与进程权限、CI 验证与审批发布。
 
-- **OPS-01** `[1.8 载体：L1 扩展层 + 部署层]` 仅非空 redisConfig 注册 `fof/redis` 1.1.6（队列、缓存、会话）；`build/supervisor/supervisor.conf` 独立启动 Redis、应用、队列与调度，不保证连接成功或命令可用。
-- **OPS-02** `[1.8 载体：部署与容器层]` `Dockerfile` 用 PHP 8.5 FPM、Nginx，Composer 忽略平台要求，依赖 `patches/*php85*` 适配可空参数，不构建 JS。配置和资产软链到持久卷，`build/app/site.php` 指定存储路径。`build/app/start-app.sh` 应用分支递归改 storage、assets 属主为 www-data；Supervisor 以 root 启动，队列和调度未显式降权，有异主写入风险。
-- **OPS-03** `[1.8 载体：发布流水线层]` `.github/workflows/build-image.yml` 在 main 每次 push（含纯文档）或 workflow_dispatch 时推 latest 和短 SHA 标签，再请求生产构建 dispatch。无 PR 验证、摘要审批或手动触发分支保护逻辑；并发分组不能阻止误发，发出请求也不证明部署成功。
+- **OPS-01** `[载体：L1 扩展层 + 部署层]` 非空 `redisConfig` 注册 `fof/redis 2.1.0`（队列、缓存、会话）；`publish-assets` 与 `recompile-assets` 不执行会触发 Redis `FLUSHDB` 的全库 `cache:clear`，仅失效目标命名空间缓存键。
+- **OPS-02** `[载体：部署与容器层]` `Dockerfile` 基于 `php:8.5-fpm-alpine` 与 `nginx 1.30.9`，构建期执行 `composer validate`、`composer check-platform-reqs --no-dev`、`sh patches/apply.sh` 与 `composer audit --locked --no-dev`，显式打包仓根 `migrations/`。队列、调度与 Web 使用兼容的非特权 `www-data` 身份，迁移不随进程启动；Web 进程按需编译产出的资产目录可直接被 Nginx 读取；关闭 `opcache.validate_timestamps` 时变更配置须重启或重载 FPM。
+- **OPS-03** `[载体：发布流水线层]` 合并至 `main` 后按提交构建不可变候选镜像并记录提交与摘要对应关系，不写入浮动 `latest` 或自动触发生产 dispatch；仅在批准窗口由授权人手动晋级已验证摘要。
+- **OPS-04** `[载体：发布流水线层]` PR 触发只读隔离验证（无发布凭据、不推镜像、不发 dispatch），独立评审见证实际 diff 后方可合并，不以构建成功代替批准。
+
+---
+
+## Verification Scenarios
+
+1. **CORE-01 / OPS-02**：干净安装和升级副本均能打开前后台空参数路由；缺平台依赖、补丁失配或跨身份写入失败则阻断。保留数据库 revision 同时删除磁盘 `public/assets/js` 后，在无手工 `chmod` 且不触发 Redis `FLUSHDB` 的条件下执行定向资产重编译与首屏访问，PHP 产出的目录与 chunk 文件须直接被 Nginx 返回 200，且同库中非资产 Redis 键原样保留。
+2. **SEC-01 / SEC-02**：可信代理链得到真实客户端 IP，伪造头不改变对端，历史多值记录原值无损且展示首项。禁用远程头像导入时覆盖注册、已有账号 OAuth 绑定、自动关联、历史 Token 与历史 `ApplyProviderAvatar` 队列任务，观测零头像 DNS 查询与 HTTP 下载。
+3. **ASSET-01 / ASSET-04 / ASSET-05 / ASSET-06**：冷缓存加载前后台，扩展只启动一次，页面无 `cdn.jsdelivr.net` 运行期依赖；验证推送、表情、代码高亮、头像显示与取色。以 `www-data` 运行资产发布与定向重编译后内网首屏预热，核对 `flarum-rev-manifest` 懒加载 chunk 与 XSLT polyfill/wasm 在有/无 `cdnUrl` 时均返回 200。
+4. **FEATURE-01 / FEATURE-02**：旧 URL 与中日韩标题新建/改名后路由均正确；十分钟内重复评论即使夹有事件帖也拒绝，不同内容、窗口外与 `postWithoutThrottle` 不误拦。核对表格、`customHead`、Fancybox 原图预览（阻断外站 CDN 退回直开原图）、OAuth 弹窗排版与移动端 standalone WebClip 状态栏明暗无穿透。
+5. **ASSET-02 / ASSET-03 / FEATURE-03**：完整 boot 后检查 `Manager`、`Util` 内模板与 `FileRepository` 最终实例类型；经真实 `UploadHandler` 验证旧图可读、新图前缀正确、Markdown 文本为空，且 SVG 含伪装样本在落盘前被拒、原允许的非 SVG 文件仍通过。图片尺寸缓存命中正确，探测失败仍可读帖，非白名单不入队。
+6. **SEC-03 / SEC-04**：游客、成员、版主与管理员逐组对照页面及 API；越权上传、管理和读取受限内容均被拒；Sitemap 缓存落盘于持久存储，含公开讨论、无用户与受限内容。
+7. **OPS-01**：有 `redisConfig` 时验证登录续期、缓存失效、任务消费与调度；无配置时验证替代路径；资产发布与重编译不清空无关 Redis 键。
+8. **OPS-03 / OPS-04**：PR、`main` 与手动事件均无自动生产晋级；窗口外或摘要不符须拒绝。
+9. **FEATURE-04 / FEATURE-05**：执行 `node tests/site-js/passkey.mjs` 与 `node --test tests/site-js/admin.mjs` 检查 2.x 管理端与论坛端产物；验证冷启动首页、直接进入安全设置页、站内导航进入安全设置页与登录弹窗无 `prototype` 报错、无重复挂载。旧凭据可登录，重放、跨账号管理及越权读取或回滚私帖历史均失败。
+10. **FEATURE-06 / FEATURE-07**：执行 `node tests/site-js/katex.mjs`、`php tests/site-php/rich-text.php < tests/site-php/rich-text.json` 与 `php tests/site-php/mathren-legacy.php < tests/site-php/mathren-legacy.json`；验证历史坏 XML 无损修复、公式渲染与引用按钮兼容；验证 Web Push 订阅逐字节区分大小写，超时及 401/403 保留、404/410 仅删过期项。
+11. **CORE-02 / CORE-03**：覆盖空库安装、真实副本升级、中断重跑与站点 `post` 迁移未完成拒绝启动；验证删除尾帖后新回复高于旧索引与已读楼号、并发发帖与同标签并发开帖无重号无死锁、RR 快照与 creating veto 回滚不漏号不留空讨论、首帖审核计数幂等与 255 上限。
+12. **CORE-04**：通过真实容器绑定与事件派发（见[订阅回归](../../tests/image/subscriptions.php)）验证跳号后首条通知、连续回复去重、已读后再提醒，以及重复消费历史任务不误删已读提醒；Pusher 不可达时发帖和回复成功且超时受控，事务回滚不广播，数据库/权限异常不被吞掉。

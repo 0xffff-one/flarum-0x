@@ -13,10 +13,10 @@ Keep revision IDs, authors, archive access and post visibility checks intact.
 Test history and rollback with both authorized readers and users who cannot
 view the source post.
 
-Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm build:2.x` in
-`js/`. The version branch in `extend.php` selects `js/dist/` for 1.x and
-`js/dist-2.x/` for 2.x. Retire the legacy controllers, serializers and build
-after the 2.x rollback window closes. Replace this fork once the upstream
+Run `pnpm install --frozen-lockfile` and `pnpm build` in `js/`.
+Legacy 1.x controllers, serializers, `extend.php` version branch, and the
+dual-track `js/dist-2.x/` build have been retired; `js/dist/` is the single
+2.x bundle built with `flarum-webpack-config@3.0.0`. Replace this fork once the upstream
 release passes the same history, authorization and archive checks.
 
 ## Revision lifecycle

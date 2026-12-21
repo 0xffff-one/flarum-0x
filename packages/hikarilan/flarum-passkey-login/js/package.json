@@ -10,8 +10,7 @@
     "@types/mithril": "^2.2.9",
     "dayjs": "^1.11.23",
     "flarum-tsconfig": "^1.0.3",
-    "flarum-webpack-config": "^2.0.2",
-    "flarum-webpack-config-3": "npm:flarum-webpack-config@3.0.0",
+    "flarum-webpack-config": "3.0.0",
     "focus-trap": "^6.9.4",
     "jquery": "^3.8.0",
     "mithril": "~2.0.4",
@@ -29,8 +28,7 @@
     "clean-typings": "rm -rf dist-typings && mkdir dist-typings",
     "build-typings": "pnpm run clean-typings && ([ -e src/@types ] && cp -r src/@types dist-typings/@types || true) && tsc && pnpm run post-build-typings",
     "post-build-typings": "find dist-typings -type f -name '*.d.ts' -print0 | xargs -0 sed -i 's,../src/@types,@types,g'",
-    "check-typings": "tsc --noEmit --emitDeclarationOnly false",
-    "build:2.x": "webpack --mode production --config webpack-2.x.config.js"
+    "check-typings": "tsc --noEmit --emitDeclarationOnly false"
   },
   "prettier": "@flarum/prettier-config",
   "dependencies": {

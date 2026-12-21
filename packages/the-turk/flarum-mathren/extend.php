@@ -10,15 +10,8 @@
 namespace TheTurk\MathRen;
 
 use Flarum\Api\Resource\ForumResource;
-use Flarum\Api\Serializer\ForumSerializer;
 use Flarum\Extend;
 use Flarum\Frontend\Document;
-
-$isFlarum2 = class_exists(ForumResource::class);
-
-$forumAttributes = $isFlarum2
-    ? (new Extend\ApiResource(ForumResource::class))->fields(ForumResourceFields::class)
-    : (new Extend\ApiSerializer(ForumSerializer::class))->attributes(LoadSettings::class);
 
 return [
     (new Extend\Frontend('forum'))
@@ -28,15 +21,16 @@ return [
                 ->url('extensions/the-turk-mathren/katex/katex.min.css');
         })
         ->css(__DIR__.'/less/forum.less')
-        ->js(__DIR__.'/js/'.($isFlarum2 ? 'dist-2.x/forum.js' : 'dist/forum.js')),
+        ->js(__DIR__.'/js/dist/forum.js'),
 
     (new Extend\Frontend('admin'))
         ->css(__DIR__.'/less/admin.less')
-        ->js(__DIR__.'/js/'.($isFlarum2 ? 'dist-2.x/admin.js' : 'dist/admin.js')),
+        ->js(__DIR__.'/js/dist/admin.js'),
 
     new Extend\Locales(__DIR__.'/locale'),
 
-    $forumAttributes,
+    (new Extend\ApiResource(ForumResource::class))
+        ->fields(ForumResourceFields::class),
 
     (new Extend\Formatter())
         ->configure(ConfigureTextFormatter::class),

@@ -53,13 +53,13 @@ jobs:
         working-directory: ./js
 
       - name: Build JavaScript and typings
-        run: pnpm run build && pnpm run build:2.x && pnpm run build-typings
+        run: pnpm run build && pnpm run build-typings
         working-directory: ./js
 
       - name: Commit generated assets
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
-          git add js/dist js/dist-2.x js/dist-typings
+          git add js/dist js/dist-typings
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

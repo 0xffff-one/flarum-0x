@@ -4,13 +4,12 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 for (const name of ['mathren', 'diff']) {
-  for (const [folder, api] of [['dist', 'extensionData'], ['dist-2.x', 'registry'], ['dist-2.x', 'extensionData']]) {
+  for (const api of ['registry', 'extensionData']) {
     const id = 'the-turk-' + name;
-    test([id, folder, api].join(' '), () => {
+    test([id, 'dist', api].join(' '), () => {
       const permissions = [];
       const settings = new Map();
       let page, render, sections;
-      // The legacy bundle calls its transpiled superclass via .apply().
       function ExtensionPage() {}
       Object.assign(ExtensionPage.prototype, {
         setting(key, fallback = '') {
@@ -47,10 +46,10 @@ for (const name of ['mathren', 'diff']) {
         'common/components/Select': {component: m},
         'common/components/Switch': {component: m},
       };
-      const flarum = folder === 'dist' ? {core: {compat: modules}} : {
+      const flarum = {
         reg: {get(scope, key) { assert.equal(scope, 'core'); return modules[key]; }},
       };
-      const file = new URL('../../packages/the-turk/flarum-' + name + '/js/' + folder + '/admin.js', import.meta.url);
+      const file = new URL('../../packages/the-turk/flarum-' + name + '/js/dist/admin.js', import.meta.url);
       vm.runInNewContext(readFileSync(file, 'utf8'), {flarum, module: {exports: {}}, m});
       if (name === 'mathren') {
         assert.ok(render.call(new ExtensionPage()));

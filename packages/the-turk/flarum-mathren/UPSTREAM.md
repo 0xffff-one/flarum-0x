@@ -7,14 +7,13 @@ The vendored package retains its extension ID and [MIT license](LICENSE).
 
 ## Local integration
 
-Flarum 2 exposes settings through ForumResource fields. The 1.x branch uses
-ForumSerializer. Preserve the formatter tags and delimiter aliases used in
-historical posts. The default KaTeX assets are bundled below.
+Flarum 2 exposes settings through `ForumResourceFields` (reusing `LoadSettings`).
+Preserve the formatter tags and delimiter aliases used in historical posts.
+The default KaTeX assets are bundled below.
 
-With pnpm 11, export `PNPM_CONFIG_SHAMEFULLY_HOIST=true` so webpack can resolve the shared Babel loader. Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm build:2.x` in
-`js/`. The version branch in `extend.php` selects `js/dist/` for 1.x and
-`js/dist-2.x/` for 2.x. Retire the legacy serializer and build after the 2.x
-rollback window closes. Return to upstream once its stable release renders
+With pnpm 11, export `PNPM_CONFIG_SHAMEFULLY_HOIST=true` so webpack can resolve the shared Babel loader. Run `pnpm install --frozen-lockfile` and `pnpm build` in `js/`.
+The legacy 1.x `extend.php` branch and dual-track `js/dist-2.x/` build have been
+retired; `js/dist/` is the single 2.x bundle built with `flarum-webpack-config@3.0.0`. Return to upstream once its stable release renders
 the historical inline and block samples, preserves code spans and passes
 editor preview checks without rewriting stored content.
 
