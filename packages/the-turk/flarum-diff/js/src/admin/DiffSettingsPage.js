@@ -8,11 +8,9 @@ const settingsPrefix = 'the-turk-diff.';
 const localePrefix = 'the-turk-diff.admin.settings.';
 
 export default class DiffSettingsPage extends ExtensionPage {
-  oninit(vnode) {
-    super.oninit(vnode);
-  }
-
   content() {
+    const detailLevel = this.setting(settingsPrefix + 'detailLevel', 'line');
+
     return [
       m('.container', [
         m('.DiffSettingsPage', [
@@ -69,8 +67,8 @@ export default class DiffSettingsPage extends ExtensionPage {
                   word: app.translator.trans(localePrefix + 'wordLevel'),
                   char: app.translator.trans(localePrefix + 'charLevel'),
                 },
-                onchange: this.setting(settingsPrefix + 'detailLevel'),
-                value: this.setting(settingsPrefix + 'detailLevel')() || this.setting(settingsPrefix + 'detailLevel')('line'),
+                onchange: detailLevel,
+                value: detailLevel() || 'line',
               })
             ),
           ]),
