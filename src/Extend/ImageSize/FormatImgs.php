@@ -68,7 +68,12 @@ class FormatImgs
         $this->config = $config;
         $this->allowList = Arr::get($config, 'fetch_image_size_allow_list', []);
         $this->imgProxyBase = Arr::get($config, 'img_proxy_base', '');
-        $this->imgProxyBuilder = self::getImageProxyBuilder(Arr::get($config, 'img_proxy_key', ''), Arr::get($config, 'img_proxy_salt', ''));
+        if (!empty($this->imgProxyBase)) {
+            $this->imgProxyBuilder = self::getImageProxyBuilder(
+                (string) Arr::get($config, 'img_proxy_key', ''),
+                (string) Arr::get($config, 'img_proxy_salt', '')
+            );
+        }
     }
 
     /**

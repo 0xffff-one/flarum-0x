@@ -454,3 +454,40 @@ sql "delete from test_access_tokens where id in (${legacy_token_id}, ${auth_toke
 [[ "$legacy_ip" == "198.51.100.10" ]]
 [[ "$stored_ip" == "198.51.100.10,203.0.113.5, 192.0.2.9" ]]
 echo "SEC-01: AccessTokenResource legacy IP chain display verified losslessly"
+
+# OPS-05 & ASSET-03: startup-compiled env/secrets config mode (tmpfs + OPcache), frontend extender parity, and empty img_proxy_base guard.
+docker exec -i -u www-data "$name" php < tests/site-php/render-config.php
+read -r smoke_db_host smoke_db_name smoke_db_user smoke_db_pass smoke_db_prefix <<< "$(app php -r '$c = require "config.php"; $d = $c["database"]; echo $d["host"]." ".$d["database"]." ".$d["username"]." ".$d["password"]." ".$d["prefix"];')"
+docker exec -i -u www-data "$name" sh -es -- "$smoke_db_pass" "$smoke_db_host" "$smoke_db_name" "$smoke_db_user" "$smoke_db_prefix" <<'ENVTEST'
+umask 077
+printf "%s
+" "$1" > /tmp/smoke-db-pass
+printf "%s
+" "<meta name="env-mode-head" content="compiled">" > /tmp/smoke-custom-head.html
+FLARUM_CONFIG_MODE=env FLARUM_URL=http://127.0.0.1 FLARUM_DB_HOST="$2" FLARUM_DB_NAME="$3" FLARUM_DB_USER="$4" FLARUM_DB_PREFIX="$5" FLARUM_DB_PASSWORD_FILE=/tmp/smoke-db-pass FLARUM_PREFETCH_URL_LIST="https://env-prefetch.example.test" FLARUM_CUSTOM_HEAD_FILE=/tmp/smoke-custom-head.html /start-app.sh site-check
+test -s /run/flarum/config.php
+test "$(stat -c %a /run/flarum/config.php)" = "640"
+FLARUM_CONFIG_MODE=env php -r '
+    $fail = static function (string $msg): never { fwrite(STDERR, "FAIL: {$msg}
+"); exit(1); };
+    $booted = (require "site.php")->bootApp();
+    $app = $booted->getContainer();
+    $cfg = $app->make(Flarum\Foundation\Config::class);
+    if ((string) $cfg->url() !== "http://127.0.0.1") $fail("env url mismatch");
+    $fmt = $app->make(Flarum0x\Extend\ImageSize\FormatImgs::class);
+    $ref = new ReflectionProperty($fmt, "imgProxyBuilder");
+    $ref->setAccessible(true);
+    if ($ref->getValue($fmt) !== "") $fail("Empty img_proxy_base must skip signer init");
+    $m = new ReflectionMethod($fmt, "getImageProxyURL");
+    $m->setAccessible(true);
+    if ($m->invoke($fmt, "https://example.test/a.png") !== "https://example.test/a.png") $fail("getImageProxyURL passthrough mismatch");
+    // Verify resources/extend.php consumes compiled customHead and prefetchUrlList from /run/flarum/config.php
+    $res = $booted->getRequestHandler()->handle(new Laminas\Diactoros\ServerRequest([], [], "http://127.0.0.1/", "GET"));
+    $html = (string) $res->getBody();
+    if ($res->getStatusCode() !== 200) $fail("env-mode forum GET / returned " . $res->getStatusCode());
+    if (!str_contains($html, "env-mode-head")) $fail("frontend did not receive compiled FLARUM_CUSTOM_HEAD_FILE");
+    if (!str_contains($html, "https://env-prefetch.example.test")) $fail("frontend did not receive compiled FLARUM_PREFETCH_URL_LIST");
+'
+rm -f /tmp/smoke-db-pass /tmp/smoke-custom-head.html /run/flarum/config.php
+ENVTEST
+echo "OPS-05 & ASSET-03: env/secrets compiled config mode (backend + frontend) and empty img_proxy_base verified"

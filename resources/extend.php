@@ -5,7 +5,8 @@ use Flarum\Frontend\Document;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Contracts\Filesystem\Factory;
 
-$config = is_file(__DIR__ . '/../config.php') ? require __DIR__ . '/../config.php' : [];
+$configFile = getenv('FLARUM_CONFIG_MODE') === 'env' ? '/run/flarum/config.php' : __DIR__ . '/../config.php';
+$config = is_file($configFile) ? require $configFile : [];
 
 $appleWebClipHead = static function (Document $document): void {
     $settings = resolve(SettingsRepositoryInterface::class);
