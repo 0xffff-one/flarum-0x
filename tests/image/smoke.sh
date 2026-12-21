@@ -410,3 +410,22 @@ app php -r '$m=(require "site.php")->bootApp()->getContainer()->make(Flarum\Exte
 code_html=$(app php -r '$c=(require "site.php")->bootApp()->getContainer(); $f=$c->make(Flarum\Formatter\Formatter::class); $f->flush(); echo $f->render($f->parse("[code=php]echo 1;[/code]"));')
 [[ "$code_html" == *"/assets/hljs-loader/loader.min.js"* && "$code_html" == *"https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.0/"* && "$code_html" != *"jsdelivr"* ]]
 echo "ASSET-01: flarum-emoji and hljs-loader CDN overrides verified, zero jsdelivr"
+
+# Verify www-data can build cached sitemaps through public/sitemaps symlink.
+app php -r '$s=(require "site.php")->bootApp()->getContainer()->make(Flarum\Settings\SettingsRepositoryInterface::class); $s->set("fof-sitemap.mode", "cache");'
+app php flarum fof:sitemap:build
+app test -s public/sitemaps/sitemap.xml
+[[ $(app curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1/sitemap.xml) == 200 ]]
+echo "Sitemap cache mode and writable public/sitemaps symlink verified"
+
+# Verify Apple Web Clip meta tags and OAuth LogInButtons layout CSS.
+app php -r '$s=(require "site.php")->bootApp()->getContainer()->make(Flarum\Settings\SettingsRepositoryInterface::class); $s->set("fof-pwa.icon_256_path", "pwa-icon-256.png"); $s->set("fof-pwa.shortName", "");'
+home_html=$(app curl -fsS http://127.0.0.1/)
+[[ "$home_html" == *'<meta name="apple-mobile-web-app-capable" content="yes">'* ]]
+[[ "$home_html" == *'<meta name="apple-mobile-web-app-status-bar-style" content="default">'* ]]
+[[ "$home_html" == *'<meta name="apple-mobile-web-app-title" content="Synthetic Forum">'* ]]
+[[ "$home_html" == *'<link rel="apple-touch-icon" sizes="256x256" href="http://127.0.0.1/assets/pwa-icon-256.png">'* ]]
+forum_css=$(app curl -fsS http://127.0.0.1/assets/forum.css)
+[[ "$forum_css" == *".LogInButtons{width:240px"* || "$forum_css" == *".LogInButtons { width: 240px"* ]]
+[[ "$forum_css" == *".FoFLogInButton .Button-label{margin-left:0"* || "$forum_css" == *".FoFLogInButton .Button-label { margin-left: 0"* ]]
+echo "Apple Web Clip meta tags and OAuth LogInButtons CSS verified"

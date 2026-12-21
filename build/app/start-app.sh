@@ -6,7 +6,7 @@ test -s config.php || { echo 'Install or restore config before startup' >&2; exi
 for dir in cache formatter less logs sessions tmp views; do
     mkdir -p "/data/flarum/storage/$dir"
 done
-mkdir -p /data/flarum/assets/avatars
+mkdir -p /data/flarum/assets/avatars /data/flarum/sitemaps
 case ${1:-app} in
     site-migrate) shift; exec php flarum migrate "$@" ;;
     app|queue|scheduler|site-check) php src/Core/check.php ;;
