@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "updated": "2026-12-19",
+  "policy": {
+    "ladder": [
+      "L1-config-or-extender",
+      "L2-root-site-code",
+      "L3-minimal-vendor-patch",
+      "L4-vendored-fork"
+    ],
+    "dispositions": ["candidate", "verified", "retained"],
+    "forbid_vendor_migrations": true
+  },
+  "patches": [
+    {
+      "file": "flarum-core-2.0.2-posting.patch",
+      "package": "flarum/core",
+      "version": "v2.0.2",
+      "spec_ids": ["CORE-02"],
+      "disposition": "retained",
+      "why_not_extender": "Eloquent Post::performInsert and HasHooks::createAction have no official Flarum 2 extender hook; Post model cannot be swapped via container binding.",
+      "adds_vendor_migration": false,
+      "reopen_condition": "Re-evaluate if upstream Flarum core ships transactional post-number allocation or exposes official hooks around Post::performInsert and createAction.",
+      "exit_condition": "Upstream Flarum core provides native transactional post-number allocation and actor/discussion create serialization.",
+      "verification": "bash tests/image/smoke.sh && CORE-02 concurrent posting / RR snapshot / veto rollback suite"
+    },
+    {
+      "file": "flarum-tags-2.0.2.patch",
+      "package": "flarum/tags",
+      "version": "v2.0.2",
+      "spec_ids": ["CORE-02"],
+      "disposition": "retained",
+      "why_not_extender": "Patch locks validated $newTagIds immediately before tags()->sync(); Discussion\\Event\\Saving only sees raw request data and has not yet passed an equivalent multi-tag/edit concurrency matrix.",
+      "adds_vendor_migration": false,
+      "reopen_condition": "Migrate to L2 only after an independent multi-tag, reverse-order, duplicate-ID, and edit-discussion concurrency matrix proves zero-deadlock equivalence.",
+      "exit_condition": "Remove patch once L2 equivalence matrix passes or upstream flarum/tags locks tags before sync.",
+      "verification": "bash tests/image/smoke.sh && concurrent same-tag discussion creation suite"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+f7deb1a2021b5c87494497442c2772cae1a592a09b2e312affc3da530fb16c4c  flarum/core/src/Api/Resource/UserResource.php
+e8fa7a83610c99383303b6a9b8cda31dc4e749f5f670cc7734b9d3187baeb002  fof/upload/src/Adapters/Manager.php
+4e17eb0949493762855361dbe958203d77bacf79ca7874141ad77b8a91d32cda  fof/upload/src/Repositories/FileRepository.php
+2699871c4cdfd2b32e4a3be9ca23ad1ba0035c0fd531c027930b32f0ae841571  fof/upload/src/Templates/MarkdownImageTemplate.php

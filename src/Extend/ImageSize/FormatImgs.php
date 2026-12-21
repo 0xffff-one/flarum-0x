@@ -77,14 +77,14 @@ class FormatImgs
      * @param $xml
      * @param Request $request
      */
-    public function __invoke(Renderer $renderer, $context, $xml, Request $request = null)
+    public function __invoke(Renderer $renderer, $context, $xml, ?Request $request = null)
     {
         $tempXML = Utils::replaceAttributes($xml, 'IMG', function ($attributes) {
             return $this->processAttributes($attributes['src'], $attributes);
         });
 
         $resultXML = Utils::replaceAttributes($tempXML, 'UPL-IMAGE-PREVIEW', function ($attributes) {
-          return $this->processAttributes($attributes['url'], $attributes);;
+          return $this->processAttributes($attributes['url'], $attributes);
         });
 
         return $resultXML;
@@ -108,11 +108,8 @@ class FormatImgs
 
     private function processImageProxyAttributes($url, $attributes) {
         $newUrl = $this->getImageProxyURL($url);
-        /**
-         * hack: getImageProxyURL 生成的非 png / jpg 的 url 中没有 .jpg 的后缀，导致 seo 插件识别 og:image 生成有误，不想去改它正则，这里加一个 hack 骗过正则检测
-         * @url https://github.com/v17development/flarum-seo/blob/2091f651cde88fccf4ddc49d97ed33cbad44200e/src/Listeners/PageListener.php
-         */
-        $attributes['src'] = $newUrl.'?.jpg';
+        // Keep existing query strings intact; SEO metadata reads the real URL.
+        $attributes['src'] = $newUrl;
         $attributes['url'] = $newUrl;
         $attributes['origsrc'] = $url;
         return $attributes;
@@ -133,10 +130,11 @@ class FormatImgs
         if (!$this->isUrlInAllowList($url)) return NULL;
         $key = self::getImageCacheKey($url);
         $size = $this->cache->get($key);
-        if (!$size && !Arr::get($size, 'failed')) {
+        if (!is_array($size)) {
             $this->queue->push(new FetchImageSizeJob($url));
             return NULL;
         }
+        if (!empty($size['failed']) || empty($size['w']) || empty($size['h'])) return null;
         return [
             'w' => $size['w'],
             'h' => $size['h'],
@@ -146,6 +144,8 @@ class FormatImgs
     private function isUrlInAllowList($url = '')
     {
         $host = parse_url($url, PHP_URL_HOST);
-        return in_array($host, $this->allowList);
+        return is_string($host)
+            && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)
+            && in_array($host, $this->allowList, true);
     }
 }

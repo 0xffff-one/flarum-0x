@@ -10,9 +10,9 @@ use Flarum\User\User;
 use Flarum\User\UserRepository;
 use Hikarilan\FlarumPasskeyLogin\PasskeyWebauthn;
 use Hikarilan\FlarumPasskeyLogin\Models\Passkey;
-use Illuminate\Contracts\Cache;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Session;
+use Illuminate\Contracts\Session\Session;
 use Laminas\Diactoros\Response\EmptyResponse;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -21,20 +21,21 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
 use Paragonie\ConstantTime\Base64UrlSafe;
 use Webauthn\AuthenticatorAssertionResponse;
+use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 class PasskeyAssertionController implements RequestHandlerInterface
 {
 
-    protected Cache\Store $cache;
+    protected CacheRepository $cache;
 
     protected PasskeyWebauthn $webauthn;
     protected UserRepository $users;
     protected SessionAuthenticator $authenticator;
     protected Dispatcher $events;
 
-    public function __construct(Cache\Store $cache, PasskeyWebauthn $webauthn, UserRepository $users, SessionAuthenticator $authenticator, Dispatcher $events)
+    public function __construct(CacheRepository $cache, PasskeyWebauthn $webauthn, UserRepository $users, SessionAuthenticator $authenticator, Dispatcher $events)
     {
         $this->cache = $cache;
         $this->webauthn = $webauthn;
@@ -57,7 +58,7 @@ class PasskeyAssertionController implements RequestHandlerInterface
             return new EmptyResponse();
         }
 
-        /** @var Session\Store $session */
+        /** @var Session $session */
         $session = $request->getAttribute('session');
 
         $timeout = $this->webauthn->getTimeout();
@@ -93,13 +94,23 @@ class PasskeyAssertionController implements RequestHandlerInterface
 
         $credentialRecord = $this->webauthn->loadStoredCredential($passkey->passkey);
 
-        $credentialRecord = $this->webauthn->assertionValidator($request)->check(
-            $credentialRecord,
-            $authenticatorAssertionResponse,
-            $publicKeyCredentialRequestOptions,
-            $this->webauthn->getRelyingPartyId(),
-            null
-        );
+        try {
+            $credentialRecord = $this->webauthn->assertionValidator($request)->check(
+                $credentialRecord,
+                $authenticatorAssertionResponse,
+                $publicKeyCredentialRequestOptions,
+                $this->webauthn->getRelyingPartyId(),
+                null
+            );
+        } catch (InvalidDataException | AuthenticatorResponseVerificationException $e) {
+            $reason = str_contains(strtolower($e->getMessage()), 'origin')
+                ? 'origin not allowed'
+                : 'assertion verification failed';
+
+            return new JsonResponse([
+                'error_msg' => 'Passkey assertion verification failed: '.$reason,
+            ], 400);
+        }
 
         $passkey->update([
             'passkey' => $this->webauthn->serializeCredential($credentialRecord)

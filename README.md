@@ -7,6 +7,10 @@ We are working on:
 2. A modern, cloud-based Flarum Development & Deployment workflow.
 3. Encourage more people to participate and contribute to the Flarum Community.
 
+## 站点规格
+
+[维护流程](AGENTS.md) · [1.8.23 现状](docs/spec/site-customizations.md) · [2.0.2 增量提案（未验收）](docs/spec/changes/flarum-2-site.md)
+
 ## Customizations
 The customizations of **Flarum 0x** consists of these parts:
 1. Initialized [Flarum Skeleton](https://github.com/flarum/flarum) with our custom `composer.json` / `composer.lock` config (contains the extensions we are using).

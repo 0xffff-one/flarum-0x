@@ -5,17 +5,34 @@
  * file that was distributed with this source code.
  */
 
-import DiscussionComposer from 'flarum/forum/components/DiscussionComposer';
-import EditPostComposer from 'flarum/forum/components/EditPostComposer';
-import ReplyComposer from 'flarum/forum/components/ReplyComposer';
+const FLARUM_COMPOSER_IDS = [
+  'flarum/forum/components/DiscussionComposer',
+  'flarum/forum/components/EditPostComposer',
+  'flarum/forum/components/ReplyComposer',
+];
 
-/**
- * Returns a list of native Flarum composer components.
- * This list will be used to determine if a composer
- * defined by a third-party extension.
- *
- * @return { Array }
- */
-export default function getFlarumComposers() {
-  return [DiscussionComposer, EditPostComposer, ReplyComposer];
+const nativeComposers = new Set();
+
+export function eachFlarumComposer(callback) {
+  FLARUM_COMPOSER_IDS.forEach((id) => {
+    const register = (Composer) => {
+      if (!Composer || nativeComposers.has(Composer)) return;
+      nativeComposers.add(Composer);
+      callback(Composer, id.endsWith('/EditPostComposer'));
+    };
+
+    if (!flarum.reg) {
+      register(flarum.core.compat[id.slice('flarum/'.length)]);
+      return;
+    }
+
+    const [namespace, moduleId] = flarum.reg.namespaceAndIdFromPath(id);
+    const loaded = flarum.reg.checkModule(namespace, moduleId);
+    if (loaded) register(loaded);
+    else flarum.reg.onLoad(namespace, moduleId, register);
+  });
+}
+
+export function isFlarumComposer(componentClass) {
+  return nativeComposers.has(componentClass);
 }

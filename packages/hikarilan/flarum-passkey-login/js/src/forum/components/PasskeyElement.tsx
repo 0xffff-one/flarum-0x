@@ -2,7 +2,6 @@ import app from 'flarum/forum/app';
 import Component from 'flarum/common/Component';
 import Passkey from '../models/Passkey';
 import Mithril from 'mithril';
-import icon from 'flarum/common/helpers/icon';
 import LabelValue from 'flarum/common/components/LabelValue';
 import humanTime from 'flarum/common/helpers/humanTime';
 import Button from 'flarum/common/components/Button';
@@ -16,7 +15,7 @@ export default class PasskeyElement extends Component<IAttrs> {
     if (!this.attrs.passkey.exists) return null;
     return (
       <div className="PasskeysList-item">
-        <div className="PasskeysList-item-icon">{icon('fas fa-key')}</div>
+        <div className="PasskeysList-item-icon"><i className="icon fas fa-key" /></div>
         <div className="PasskeysList-item-info">
           <div className="PasskeysList-item-title">
             <span className="PasskeysList-item-title-main">

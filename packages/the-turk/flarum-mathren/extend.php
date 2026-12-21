@@ -9,22 +9,34 @@
 
 namespace TheTurk\MathRen;
 
+use Flarum\Api\Resource\ForumResource;
 use Flarum\Api\Serializer\ForumSerializer;
 use Flarum\Extend;
+use Flarum\Frontend\Document;
+
+$isFlarum2 = class_exists(ForumResource::class);
+
+$forumAttributes = $isFlarum2
+    ? (new Extend\ApiResource(ForumResource::class))->fields(ForumResourceFields::class)
+    : (new Extend\ApiSerializer(ForumSerializer::class))->attributes(LoadSettings::class);
 
 return [
     (new Extend\Frontend('forum'))
+        // Flarum 2 checks even CSS-only Less imports against local import directories.
+        ->content(static function (Document $document): void {
+            $document->css[] = resolve('filesystem')->disk('flarum-assets')
+                ->url('extensions/the-turk-mathren/katex/katex.min.css');
+        })
         ->css(__DIR__.'/less/forum.less')
-        ->js(__DIR__.'/js/dist/forum.js'),
+        ->js(__DIR__.'/js/'.($isFlarum2 ? 'dist-2.x/forum.js' : 'dist/forum.js')),
 
     (new Extend\Frontend('admin'))
         ->css(__DIR__.'/less/admin.less')
-        ->js(__DIR__.'/js/dist/admin.js'),
+        ->js(__DIR__.'/js/'.($isFlarum2 ? 'dist-2.x/admin.js' : 'dist/admin.js')),
 
-    (new Extend\Locales(__DIR__.'/locale')),
+    new Extend\Locales(__DIR__.'/locale'),
 
-    (new Extend\ApiSerializer(ForumSerializer::class))
-        ->attributes(LoadSettings::class),
+    $forumAttributes,
 
     (new Extend\Formatter())
         ->configure(ConfigureTextFormatter::class),
@@ -51,7 +63,7 @@ return [
         ->default('the-turk-mathren.output_mode', 'htmlAndMathml')
         ->default('the-turk-mathren.aliases_as_primary', '1')
         ->default('the-turk-mathren.allow_asciimath', '0')
-        ->default('the-turk-mathren.cdn_katex', 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js')
+        ->default('the-turk-mathren.cdn_katex', '/assets/extensions/the-turk-mathren/katex/katex.min.js')
         ->default('the-turk-mathren.sri_katex', 'sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8')
         ->default('the-turk-mathren.cdn_asciimath2tex', 'https://unpkg.com/asciimath2tex@1.4.0/dist/asciimath2tex.umd.js')
         ->default('the-turk-mathren.sri_asciimath2tex', 'sha384-cdvLGvItf6Jz+kIS7cNq6cThfMF6hSoUveHAZJBnJqmEosxD2lUHn2/pUmGKGybo')

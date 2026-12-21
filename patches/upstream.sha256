@@ -1,0 +1,4 @@
+09bb6592ea55792aab88d4f1d812ea3194245fd0cee8c65bac7bc325d2acb296  flarum/core/src/Post/Post.php
+627e7f751047b128b9a0ad2cee776427e81acb9d77e2d50ab13849c8e6b73cc9  flarum/core/src/Api/Resource/Concerns/HasHooks.php
+19be3be720e6054b35e2fb4c8f1ea007c947beb2699b0eaa9a16e17f5850e7f4  flarum/core/src/Discussion/Command/ReadDiscussionHandler.php
+b5f8a08e0486b777f097c673e3a85227df942f788811de8353e476887f8914e0  flarum/tags/src/Api/DiscussionResourceFields.php

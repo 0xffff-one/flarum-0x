@@ -122,3 +122,18 @@ a {
   border-left: none;
   margin-left: 3px;
 }
+
+// Work around upstream Flarum 2.0.2 Button.less declaring `.Button--block()` as a
+// parametric mixin, which omits `.Button--block` from compiled CSS and turns
+// `.LogInButton { &:extend(.Button--block); }` into a no-op.
+.Button--block,
+.LogInButton {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  + .Button--block {
+    margin-top: 5px;
+  }
+}

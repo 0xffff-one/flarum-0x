@@ -11,7 +11,7 @@
   "type": "flarum-extension",
   "license": "Apache-2.0",
   "require": {
-      "flarum/core": "^1.8.5",
+      "flarum/core": "^1.8.5 || ^2.0",
     "web-auth/webauthn-lib": "^5.3.5"
   },
   "authors": [

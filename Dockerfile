@@ -1,96 +1,52 @@
-FROM nginx:1.30.1-alpine3.23 AS nginx-packages
-
-FROM php:8.5-fpm-alpine
-
-#
-# flarum production config
-#
-ENV LANG=en_US.UTF-8 \
-    LANGUAGE=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
-    COMPOSER_ALLOW_SUPERUSER=1 \
-    NGINX_VERSION=1.30.9
-
-COPY --from=nginx-packages /etc/apk/keys/nginx_signing.rsa.pub /etc/apk/keys/nginx_signing.rsa.pub
-
-# composer (pinned image instead of the getcomposer.org installer curl)
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
-
-RUN \
-    # China mainland mirrors
-    # sed -i 's/dl-cdn.alpinelinux.org/mirrors.ustc.edu.cn/g' /etc/apk/repositories \
-    # && echo "Asia/Shanghai" > /etc/timezone && \
-    # php extensions
-    apk add --no-cache \
-        ca-certificates \
-        curl \
-        freetype \
-        gmp \
-        libpng \
-        libjpeg-turbo \
-        patch \
-        rsync \
-        redis \
-        supervisor \
-    && apk add --no-cache \
-        -X "https://nginx.org/packages/alpine/v$(egrep -o '^[0-9]+\.[0-9]+' /etc/alpine-release)/main" \
-        nginx=${NGINX_VERSION}-r1 \
-    && apk add --no-cache --virtual .build-deps \
-        $PHPIZE_DEPS \
-        freetype-dev \
-        gmp-dev \
-        libjpeg-turbo-dev \
-        libpng-dev \
-        oniguruma-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) gd gmp pdo_mysql exif \
-    # APCu
-    && pecl install apcu \
-    && docker-php-ext-enable apcu --ini-name 10-docker-php-ext-apcu.ini \
-    # clean
-    && apk del .build-deps \
-    && rm -rf /tmp/pear ~/.pearrc \
-    # nginx log
-    && mkdir -p /data/log/nginx \
-    && chown -R nginx:nginx /data/log/nginx
-
-# php config
-ADD ./build/app/custom-php.ini "$PHP_INI_DIR/conf.d/"
-ADD ./build/app/opcache.ini "$PHP_INI_DIR/conf.d/"
-
-# nginx
-ADD ./build/nginx/nginx.conf /etc/nginx/
-ADD ./build/nginx/snippets /etc/nginx/snippets
-ADD ./build/nginx/sites /etc/nginx/sites
-
-# redis
-COPY ./build/redis/redis.conf /etc/redis/redis.conf
-
-# start up script
-COPY ./build/supervisor/supervisor.conf /etc/supervisor.conf
-COPY ./build/app/start-app.sh /
-COPY ./build/nginx/start-nginx.sh /
-COPY ./build/redis/start-redis.sh /
-
-# add flarum-0x
-ADD . /var/www/flarum
+FROM nginx:1.30.1-alpine3.23 AS nginx-keys
+FROM php:8.5-fpm-alpine AS platform
+COPY --from=nginx-keys /etc/apk/keys/nginx_signing.rsa.pub /etc/apk/keys/
+RUN apk add --no-cache curl freetype gmp libpng libjpeg-turbo libwebp libzip redis supervisor \
+    && apk add --no-cache -X "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" nginx=1.30.9-r1 \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS freetype-dev gmp-dev libjpeg-turbo-dev libwebp-dev libpng-dev libzip-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j4 gd gmp pdo_mysql exif zip pcntl \
+    && pecl install apcu-5.1.28 && docker-php-ext-enable apcu \
+    && apk del .build-deps
+COPY build/app/*.ini /usr/local/etc/php/conf.d/
 WORKDIR /var/www/flarum
-RUN \
-    # install deps
-    composer i --ignore-platform-reqs && \
-    rm -rf /root/.composer && \
-    chown -R www-data:www-data /var/www/flarum && \
-    # flarum custom config
-    ln -s /data/flarum/config.php config.php && \
-    rm -rf public/assets && \
-    ln -s /data/flarum/assets public/assets
 
-# custom storage path
-ADD ./build/app/site.php /var/www/flarum
+FROM platform AS dependencies
+ENV COMPOSER_ALLOW_SUPERUSER=1
+RUN curl -fsSL https://getcomposer.org/download/2.11.4/composer.phar -o /usr/local/bin/composer \
+    && echo '564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de  /usr/local/bin/composer' | sha256sum -c - \
+    && chmod +x /usr/local/bin/composer && apk add --no-cache patch
+COPY composer.json composer.lock ./
+COPY packages/ packages/
+RUN --mount=type=cache,target=/root/.cache/composer \
+    composer validate --no-check-publish && composer install --no-dev --prefer-dist --no-interaction --no-plugins --no-scripts --no-progress \
+    && composer check-platform-reqs --no-dev
+COPY patches/ patches/
+RUN sh patches/apply.sh && composer audit --locked --no-dev
 
-# volume
-VOLUME [ "/data" ]
-
-# entry point
+FROM platform
+ENV START_QUEUE=false START_SCHEDULER=false
+COPY --from=dependencies /var/www/flarum/vendor vendor/
+COPY composer.json composer.lock flarum build/app/site.php ./
+COPY extend.php ./
+COPY src/ src/
+COPY migrations/ migrations/
+COPY resources/ resources/
+COPY public/index.php public/
+COPY public/jump/ public/jump/
+COPY build/app/zzz-forum.conf /usr/local/etc/php-fpm.d/
+COPY build/nginx/nginx.conf /etc/nginx/
+COPY build/nginx/snippets /etc/nginx/snippets
+COPY build/nginx/sites /etc/nginx/sites
+COPY build/supervisor/supervisor.conf /etc/supervisor.conf
+COPY build/redis/redis.conf /etc/redis/redis.conf
+COPY build/app/start-app.sh build/nginx/start-nginx.sh build/redis/start-redis.sh /
+RUN mkdir -p /data/redis && chown redis:redis /data/redis \
+    && mkdir -p /data/log/nginx /data/flarum/assets/avatars /data/flarum/storage \
+    && chown nginx:nginx /data/log/nginx \
+    && chown -R www-data:www-data /data/flarum/assets /data/flarum/storage \
+    && ln -s /data/flarum/config.php config.php \
+    && ln -s /data/flarum/assets public/assets
+VOLUME ["/data"]
 ENTRYPOINT []
-CMD supervisord -c /etc/supervisor.conf
+CMD ["supervisord", "-c", "/etc/supervisor.conf"]

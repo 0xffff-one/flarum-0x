@@ -1,0 +1,89 @@
+--- a/src/Post/Post.php
++++ b/src/Post/Post.php
+@@ -80,4 +80,21 @@
+     public static string $type = '';
+
++    protected function performInsert(Builder $query)
++    {
++        return $this->getConnection()->transaction(function () use ($query) {
++            $db = $this->getConnection();
++            $discussion = $db->table('discussions')->where('id', $this->discussion_id)
++                ->lockForUpdate()->firstOrFail();
++            $this->number = 1 + $discussion->allocated_number;
++            $db->table('discussions')->where('id', $this->discussion_id)
++                ->update(['allocated_number' => $this->number]);
++
++            if (! parent::performInsert($query)) {
++                throw new \RuntimeException('Post insertion was vetoed');
++            }
++
++            return true;
++        });
++    }
+     public static function boot()
+     {
+@@ -92,10 +96,5 @@
+             $db = static::getConnectionResolver()->connection();
+
+-            $post->number = new Expression('('.
+-                $db->table('posts', 'pn')
+-                    ->whereRaw($db->getTablePrefix().'pn.discussion_id = '.intval($post->discussion_id))
+-                    ->selectRaw('COALESCE(MAX('.$db->getTablePrefix().'pn.number), 0) + 1')
+-                    ->toSql()
+-            .')');
++            // The allocator is advanced in performInsert's transaction.
+         });
+
+--- a/src/Api/Resource/Concerns/HasHooks.php
++++ b/src/Api/Resource/Concerns/HasHooks.php
+@@ -34,4 +34,22 @@
+     public function createAction(object $model, Context $context): object
+     {
++        if (!$this instanceof \Flarum\Api\Resource\DiscussionResource && !$this instanceof \Flarum\Api\Resource\PostResource) {
++            return $this->createUnlocked($model, $context);
++        }
++        $db = $model->getConnection();
++        return $db->transaction(function () use ($model, $context, $db) {
++            $actor = $context->getActor();
++            if ($actor->exists) {
++                $db->table('users')->where('id', $actor->id)->lockForUpdate()->firstOrFail();
++            }
++            if ($model instanceof \Flarum\Post\Post) {
++                $db->table('discussions')->where('id', $model->discussion_id)->lockForUpdate()->firstOrFail();
++            }
++            return $this->createUnlocked($model, $context);
++        });
++    }
++
++    private function createUnlocked(object $model, Context $context): object
++    {
+         if (! $this instanceof Creatable) {
+             throw new RuntimeException(
+--- a/src/Discussion/Command/ReadDiscussionHandler.php
++++ b/src/Discussion/Command/ReadDiscussionHandler.php
+@@ -34,14 +34,16 @@
+         $discussion = $this->discussions->findOrFail($command->discussionId, $actor);
+
+-        $state = $discussion->stateFor($actor);
+-        $state->read($command->lastReadPostNumber);
+-
+-        $this->events->dispatch(
+-            new UserDataSaving($state)
+-        );
+-
+-        $state->save();
+-
++        $db = $discussion->getConnection();
++        $state = $db->transaction(function () use ($db, $actor, $discussion, $command) {
++            $db->table('discussions')->where('id', $discussion->id)->lockForUpdate()->firstOrFail();
++            $key = ['discussion_id' => $discussion->id, 'user_id' => $actor->id];
++            $db->table('discussion_user')->upsert([$key], array_keys($key), ['user_id']);
++            $state = UserState::where($key)->lockForUpdate()->firstOrFail();
++            $state->read($command->lastReadPostNumber);
++            $this->events->dispatch(new UserDataSaving($state));
++            if (!$state->save()) throw new \RuntimeException('state save veto');
++            return $state;
++        });
+         $this->dispatchEventsFor($state);
+
+         return $state;

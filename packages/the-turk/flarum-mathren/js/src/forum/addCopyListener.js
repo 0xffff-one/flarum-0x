@@ -6,7 +6,7 @@
  */
 
 import { extend } from 'flarum/common/extend';
-import DiscussionPage from 'flarum/common/components/DiscussionPage';
+import DiscussionPage from 'flarum/forum/components/DiscussionPage';
 
 import copyDelimiters from './utils/katex/copyDelimiters';
 import katexReplaceWithTex from './utils/katex/katex2tex';

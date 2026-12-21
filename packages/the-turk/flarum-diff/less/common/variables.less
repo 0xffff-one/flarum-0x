@@ -1,6 +1,9 @@
+@import 'flarum2-vars.less';
 // LESS variables for the diff extension.
 
-.define-colors(@config-dark-mode);
+// Flarum 2.x no longer exposes @config-dark-mode at compile time.
+// Dark values are emitted via the data-theme attribute selectors instead.
+.define-colors(false);
 
 // Lights on.
 .define-colors(false) {

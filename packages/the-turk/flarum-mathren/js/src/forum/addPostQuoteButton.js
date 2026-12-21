@@ -6,7 +6,7 @@
  */
 
 import { extend } from 'flarum/common/extend';
-import CommentPost from 'flarum/common/components/CommentPost';
+import CommentPost from 'flarum/forum/components/CommentPost';
 
 import copyDelimiters from './utils/katex/copyDelimiters';
 import getPrimaryDelimiters from './utils/katex/getPrimaryDelimiters';
@@ -19,7 +19,24 @@ export default function addPostQuoteButton() {
     // If they using "flarum-mentions" then they're okay with that button.
     if (!('flarum-mentions' in flarum.extensions) || !app.forum.attribute('mathren.enable_copy_tex')) return;
 
-    const PostQuoteButton = require('flarum/mentions/fragments/PostQuoteButton');
+    let PostQuoteButton = null;
+
+    try {
+      PostQuoteButton = flarum.reg && flarum.reg.get('flarum-mentions', 'forum/fragments/PostQuoteButton');
+    } catch (e) {
+      // 1.x keeps the fragment on the legacy external path.
+    }
+
+    if (!PostQuoteButton) {
+      try {
+        PostQuoteButton = require('flarum/mentions/fragments/PostQuoteButton');
+      } catch (e) {
+        // mentions not installed
+      }
+    }
+
+    // Optional integration: keep the core post actions when mentions is absent.
+    if (!PostQuoteButton) return;
 
     const post = this.attrs.post;
     const delimiters = getPrimaryDelimiters.bind(this, app.forum)();

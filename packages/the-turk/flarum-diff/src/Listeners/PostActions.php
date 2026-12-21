@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Flarum\Extension\ExtensionManager;
 use Flarum\Post\Event\Revised as PostRevised;
 use Flarum\Post\Event\Saving as PostSaving;
+use Flarum\Formatter\Formatter;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Contracts\Events\Dispatcher;
 use TheTurk\Diff\Jobs\ArchiveDiffs;
@@ -28,10 +29,15 @@ class PostActions
      */
     protected $job;
 
+    /** @var Formatter */
+    protected $formatter;
+
+    /** @var array<int,string> */
+    protected static array $rawOld = [];
+
     /**
      * @var string
      */
-    private static $oldContent = '';
 
     /**
      * @param SettingsRepositoryInterface $settings
@@ -41,8 +47,10 @@ class PostActions
     public function __construct(
         SettingsRepositoryInterface $settings,
         ExtensionManager $extensions,
-        ArchiveDiffs $job
+        ArchiveDiffs $job,
+        Formatter $formatter
     ) {
+        $this->formatter = $formatter;
         $this->settings = $settings;
         $this->extensions = $extensions;
         $this->job = $job;
@@ -74,12 +82,9 @@ class PostActions
     public function whenSavingPost(PostSaving $event)
     {
         $post = $event->post;
-        // if the post already exists,
-        // this means we're trying to edit.
+
         if ($post->exists) {
-            self::$oldContent = $post->getContentAttribute(
-                $post->getOriginal('content')
-            );
+            self::$rawOld[$post->id] = (string) $post->getRawOriginal('content');
         }
     }
 
@@ -89,6 +94,10 @@ class PostActions
      */
     public function whenRevisedPost($event)
     {
+        $raw = self::$rawOld[$event->post->id] ?? (string) $event->post->getRawOriginal('content');
+        unset(self::$rawOld[$event->post->id]);
+        // DB stores XML in 2.x; keep the human source text for revisions.
+        $oldContent = $this->formatter->unparse($raw);
         $mainPostOnly = (bool) $this->settings->get(
             'the-turk-diff.mainPostOnly',
             false
@@ -120,7 +129,7 @@ class PostActions
                 0, // save original post as revision 0 before updating it
                 $event->post->id,
                 $event->post->user_id, // original post's creator
-                self::$oldContent
+                $oldContent
             );
 
             $diff->created_at = $event->post->created_at;
@@ -133,7 +142,7 @@ class PostActions
             $latestDiff = $diffSubject
               ->where('revision', $maxRevisionCount)
               ->firstOrFail();
-            $latestDiff->content = self::$oldContent;
+            $latestDiff->content = $oldContent;
             $latestDiff->save();
         }
 

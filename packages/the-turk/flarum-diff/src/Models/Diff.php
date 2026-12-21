@@ -35,7 +35,7 @@ class Diff extends AbstractModel
      *
      * @var array
      */
-    protected $dates = ['created_at', 'deleted_at', 'rollbacked_at'];
+    protected $casts = ['created_at' => 'datetime', 'deleted_at' => 'datetime', 'rollbacked_at' => 'datetime'];
 
     /**
      * @param $revision

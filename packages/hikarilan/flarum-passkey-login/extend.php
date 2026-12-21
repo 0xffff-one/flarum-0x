@@ -55,18 +55,28 @@ Container::getInstance()->singleton(PasskeyWebauthn::class, function (Container 
 
 return [
     (new Extend\Frontend('forum'))
-        ->js(__DIR__ . '/js/dist/forum.js')
+        ->js(__DIR__ . (class_exists(\Flarum\Api\Resource\UserResource::class) ? '/js/dist-2.x/forum.js' : '/js/dist/forum.js'))
         ->css(__DIR__ . '/less/forum.less'),
     (new Extend\Frontend('admin'))
-        ->js(__DIR__ . '/js/dist/admin.js')
+        ->js(__DIR__ . (class_exists(\Flarum\Api\Resource\UserResource::class) ? '/js/dist-2.x/admin.js' : '/js/dist/admin.js'))
         ->css(__DIR__ . '/less/admin.less'),
     new Extend\Locales(__DIR__ . '/locale'),
 
-    (new Extend\Routes('api'))
-        ->get("/passkeys", "passkeys.index", Api\Controllers\ListPasskeyController::class)
-        ->get('/passkeys/{id}', 'passkeys.show', Api\Controllers\ShowPasskeyController::class)
-        ->patch("/passkeys/{id}", "passkeys.update", Api\Controllers\UpdatePasskeyController::class)
-        ->delete("/passkeys/{id}", "passkeys.delete", Api\Controllers\DeletePasskeyController::class),
+    ...(class_exists(\Flarum\Api\Resource\UserResource::class)
+        ? [
+            (new Extend\Routes('api'))
+                ->get("/passkeys", "passkeys.index", Api\Handlers\ListPasskeyHandler::class)
+                ->get('/passkeys/{id}', 'passkeys.show', Api\Handlers\ShowPasskeyHandler::class)
+                ->patch("/passkeys/{id}", "passkeys.update", Api\Handlers\UpdatePasskeyHandler::class)
+                ->delete("/passkeys/{id}", "passkeys.delete", Api\Handlers\DeletePasskeyHandler::class),
+        ]
+        : [
+            (new Extend\Routes('api'))
+                ->get("/passkeys", "passkeys.index", Api\Controllers\ListPasskeyController::class)
+                ->get('/passkeys/{id}', 'passkeys.show', Api\Controllers\ShowPasskeyController::class)
+                ->patch("/passkeys/{id}", "passkeys.update", Api\Controllers\UpdatePasskeyController::class)
+                ->delete("/passkeys/{id}", "passkeys.delete", Api\Controllers\DeletePasskeyController::class),
+        ]),
     (new Extend\Routes('forum'))
         ->get("/authorization/passkey/registration/options", "authorization.passkey.registration.options", Controllers\PasskeyRegistrationOptionsController::class)
         ->post("/authorization/passkey/registration", "authorization.passkey.registration", Controllers\PasskeyRegistrationController::class)
