@@ -21,6 +21,7 @@ $appleWebClipHead = static function (Document $document): void {
     $document->meta['viewport'] = 'width=device-width, initial-scale=1, viewport-fit=cover';
     $document->head[] = '<meta name="apple-mobile-web-app-capable" content="yes">';
     $document->head[] = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
+    $document->foot[] = '<div class="OxStatusBarCap" aria-hidden="true"></div>';
     if ($title !== '') {
         $escapedTitle = htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $document->head[] = '<meta name="apple-mobile-web-app-title" content="' . $escapedTitle . '">';
