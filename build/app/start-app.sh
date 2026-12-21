@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 cd /var/www/flarum
-test -s config.php || { echo 'Install or restore config before startup' >&2; exit 1; }
+if [ "${FLARUM_CONFIG_MODE:-file}" = "env" ]; then
+    php /var/www/flarum/build/app/render-config.php /run/flarum/config.php
+    test -s /run/flarum/config.php || { echo 'Compiled runtime config missing' >&2; exit 1; }
+else
+    test -s config.php || { echo 'Install or restore config before startup' >&2; exit 1; }
+fi
 (umask 077; mkdir -p /data/flarum/storage/locale)
 for dir in cache formatter less logs sessions sitemaps tmp views; do
     mkdir -p "/data/flarum/storage/$dir"

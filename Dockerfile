@@ -28,6 +28,7 @@ FROM platform
 ENV START_QUEUE=false START_SCHEDULER=false
 COPY --from=dependencies /var/www/flarum/vendor vendor/
 COPY composer.json composer.lock flarum build/app/site.php ./
+COPY build/app/render-config.php build/app/render-config.php
 COPY extend.php ./
 COPY src/ src/
 COPY migrations/ migrations/
@@ -42,9 +43,10 @@ COPY build/supervisor/supervisor.conf /etc/supervisor.conf
 COPY build/redis/redis.conf /etc/redis/redis.conf
 COPY build/app/start-app.sh build/nginx/start-nginx.sh build/redis/start-redis.sh /
 RUN mkdir -p /data/redis && chown redis:redis /data/redis \
-    && mkdir -p /data/log/nginx /data/flarum/assets/avatars /data/flarum/storage/sitemaps \
+    && mkdir -p /data/log/nginx /data/flarum/assets/avatars /data/flarum/storage/sitemaps /run/flarum \
     && chown nginx:nginx /data/log/nginx \
-    && chown -R www-data:www-data /data/flarum/assets /data/flarum/storage \
+    && chown -R www-data:www-data /data/flarum/assets /data/flarum/storage /run/flarum \
+    && chmod 0750 /run/flarum \
     && ln -s /data/flarum/config.php config.php \
     && ln -s /data/flarum/assets public/assets \
     && ln -s /data/flarum/storage/sitemaps public/sitemaps

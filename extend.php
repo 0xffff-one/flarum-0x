@@ -13,7 +13,8 @@ use Flarum0x\Extend\Misc\GenerateCustomSlugWhenSaving;
 use Illuminate\Support\Arr;
 use Psr\Http\Message\ServerRequestInterface;
 
-$config = is_file(__DIR__.'/config.php') ? require __DIR__.'/config.php' : [];
+$configFile = getenv('FLARUM_CONFIG_MODE') === 'env' ? '/run/flarum/config.php' : __DIR__.'/config.php';
+$config = is_file($configFile) ? require $configFile : [];
 
 $filesystem = new Extend\Filesystem();
 foreach (['flarum-assets' => 'assets', 'flarum-avatars' => 'assets/avatars'] as $disk => $path) {
