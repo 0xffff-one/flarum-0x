@@ -9,7 +9,7 @@ We are working on:
 
 ## 站点规格
 
-[维护流程](AGENTS.md) · [1.8.23 现状](docs/spec/site-customizations.md) · [2.0.2 增量提案（未验收）](docs/spec/changes/flarum-2-site.md)
+[维护流程](AGENTS.md) · [2.0.2 现状](docs/spec/site-customizations.md) · [2.0.2 迁移记录（已验收）](docs/spec/changes/flarum-2-site.md)
 
 ## Customizations
 The customizations of **Flarum 0x** consists of these parts:

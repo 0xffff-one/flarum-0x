@@ -34,11 +34,8 @@ importers:
         specifier: ^1.0.3
         version: 1.0.3
       flarum-webpack-config:
-        specifier: ^2.0.2
-        version: 2.0.2(supports-color@8.1.1)(webpack@5.113.0)
-      flarum-webpack-config-3:
-        specifier: npm:flarum-webpack-config@3.0.0
-        version: flarum-webpack-config@3.0.0(supports-color@8.1.1)(webpack@5.113.0)
+        specifier: 3.0.0
+        version: 3.0.0(supports-color@8.1.1)(webpack@5.113.0)
       focus-trap:
         specifier: ^6.9.4
         version: 6.9.4
@@ -810,13 +807,6 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
-  babel-loader@8.4.1:
-    resolution: {integrity: sha512-nXzRChX+Z1GoE6yWavBQg6jDslyFF3SDjl2paADuoQtQW10JqShJt62R6eJQ5m/pjJFDT8xgKIWSP85OY8eXeA==}
-    engines: {node: '>= 8.9'}
-    peerDependencies:
-      '@babel/core': ^7.0.0
-      webpack: '>=2'
-
   babel-loader@9.2.1:
     resolution: {integrity: sha512-fqe8naHt46e0yIdkjUZYqddSXfej3AHajX+CSO5X7oy0EmPc6o5Xh+RClNoHjnieWz9AW4kZxW9yyFMhVB1QLA==}
     engines: {node: '>= 14.15.0'}
@@ -887,9 +877,6 @@ packages:
 
   common-path-prefix@3.0.0:
     resolution: {integrity: sha512-QE33hToZseCH3jS0qN96O/bSh3kaw/h+Tq7ngyY9eWDUnTlTNUyqfqvCXioLe5Na5jFsL78ra/wuBU4iuEgd4w==}
-
-  commondir@1.0.1:
-    resolution: {integrity: sha512-W9pAhw0ja1Edb5GVdIF1mjZw/ASI0AlShXM83UUGe2DVr5TdAPEA1OA8m/g8zWp9x6On7gqufY+FatDbC3MDQg==}
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
@@ -969,10 +956,6 @@ packages:
     resolution: {integrity: sha512-eRnCtTTtGZFpQCwhJiUOuxPQWRXVKYDn0b2PeHfXL6/Zi53SLAzAHfVhVWK2AryC/WH05kGfxhFIPvTF0SXQzg==}
     engines: {node: '>= 4.9.1'}
 
-  find-cache-dir@3.3.2:
-    resolution: {integrity: sha512-wXZV5emFEjrridIgED11OoUKLxiYjAcqot/NJdAkOhlJ+vGzwhOAfcG5OX1jP+S0PcjEn8bdMJv+g2jwQ3Onig==}
-    engines: {node: '>=8'}
-
   find-cache-dir@4.0.0:
     resolution: {integrity: sha512-9ZonPT4ZAK4a+1pUPVPZJapbi7O5qbbJPdYw/NOQWZZbVLdDTYM3A4R9z/DpAM08IDaFGsvPgiGZ82WEwUDWjg==}
     engines: {node: '>=14.16'}
@@ -987,11 +970,6 @@ packages:
 
   flarum-tsconfig@1.0.3:
     resolution: {integrity: sha512-//zFt0zFlPBukJvH0gRI4SQH1hLsUHYxZD+xVbuFdBaiJxmYxVMFWhmDrpA6kRT5miokZ8veuN28mwq1SzeGKw==}
-
-  flarum-webpack-config@2.0.2:
-    resolution: {integrity: sha512-kUCaCsXL8s/OhSWleWtIppRXDNBzAf8/ewCx9OIF0zNO0hlvY5T1N0EO0AnyUJbsp5nOCdzsTo9rTRRsbKT+IA==}
-    peerDependencies:
-      webpack: ^5.76.0
 
   flarum-webpack-config@3.0.0:
     resolution: {integrity: sha512-wqJlTL8vW4TXoY7TwjdN6oNdRaoec0F6ESmD3XX3hpjRt3NB7VGu0Y6XsNSA1wDa3v77Cz1vvOY590vqtIGQlQ==}
@@ -1092,10 +1070,6 @@ packages:
     resolution: {integrity: sha512-I5d00Pd/jwMD2QCduo657+YM/6L3KZu++pmX9VFncxaxvHcru9jx1lBaFft+r4Mt2jK0Yhp41XlRAihzPxHNCg==}
     engines: {node: '>=4.0.0'}
 
-  loader-utils@2.0.4:
-    resolution: {integrity: sha512-xXqpXoINfFhgua9xiqD8fPFHgkoq1mmmpE92WlDbm9rNRd/EbRb+Gqf908T2DMfuHjjJlksiK2RbHVOdD/MqSw==}
-    engines: {node: '>=8.9.0'}
-
   locate-path@5.0.0:
     resolution: {integrity: sha512-t7hw9pI+WvuwNJXwk5zVHpyhIqzg2qTlklJOf0mVxGSbe3Fp2VieZcduNYjaLDoy6p9uGpQEGWG87WpMKlNq8g==}
     engines: {node: '>=8'}
@@ -1109,10 +1083,6 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
-
-  make-dir@3.1.0:
-    resolution: {integrity: sha512-g3FeP20LNwhALb/6Cz6Dd4F2ngze0jz7tbzrD2wAV+o9FeNHe4rL+yK2md0J/fiSf1sa1ADhXqi5+oVwOM/eGw==}
-    engines: {node: '>=8'}
 
   merge-stream@2.0.0:
     resolution: {integrity: sha512-abv/qOcuPfk3URPfDzmZU1LKmuw8kT+0nIHvKrKgFrwifol/doWcdA4ZqsWQ8ENrFKkd67Mfpo/LovbIUsbt3w==}
@@ -1291,10 +1261,6 @@ packages:
     resolution: {integrity: sha512-1ZjYvR9sbkiwC5+9QHetqW5HmA2pHRMaoupD01t2HlYnV/vydC2zPwLixhsMieSWVZt0JJRg5LVIk0Ow1D/TrA==}
     engines: {node: '>= 0.4'}
     hasBin: true
-
-  schema-utils@2.7.1:
-    resolution: {integrity: sha512-SHiNtMOUGWBQJwzISiVYKu82GiV4QYGePp3odlY1tuKO7gPtphAT5R/py0fA6xtbgLL/RvtJZnU9b8s0F1q0Xg==}
-    engines: {node: '>= 8.9.0'}
 
   schema-utils@3.3.0:
     resolution: {integrity: sha512-pN/yOAvcC+5rQ5nERGuwrjLlYvLTbCibnZ1I7B1LaiAz9BRBlE9GMgE/eqV30P7aJQUf7Ddimy/RsbYO/GrVGg==}
@@ -2427,15 +2393,6 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  babel-loader@8.4.1(@babel/core@7.29.20(supports-color@8.1.1))(webpack@5.113.0):
-    dependencies:
-      '@babel/core': 7.29.20(supports-color@8.1.1)
-      find-cache-dir: 3.3.2
-      loader-utils: 2.0.4
-      make-dir: 3.1.0
-      schema-utils: 2.7.1
-      webpack: 5.113.0(webpack-cli@5.1.4)
-
   babel-loader@9.2.1(@babel/core@7.29.20(supports-color@8.1.1))(webpack@5.113.0):
     dependencies:
       '@babel/core': 7.29.20(supports-color@8.1.1)
@@ -2509,8 +2466,6 @@ snapshots:
 
   common-path-prefix@3.0.0: {}
 
-  commondir@1.0.1: {}
-
   convert-source-map@2.0.0: {}
 
   core-js-compat@3.51.0:
@@ -2564,12 +2519,6 @@ snapshots:
 
   fastest-levenshtein@1.0.16: {}
 
-  find-cache-dir@3.3.2:
-    dependencies:
-      commondir: 1.0.1
-      make-dir: 3.1.0
-      pkg-dir: 4.2.0
-
   find-cache-dir@4.0.0:
     dependencies:
       common-path-prefix: 3.0.0
@@ -2591,27 +2540,6 @@ snapshots:
       '@types/mithril': 2.2.9
       '@types/throttle-debounce': 2.1.0
       dayjs: 1.11.23
-
-  flarum-webpack-config@2.0.2(supports-color@8.1.1)(webpack@5.113.0):
-    dependencies:
-      '@babel/core': 7.29.20(supports-color@8.1.1)
-      '@babel/plugin-proposal-class-properties': 7.18.6(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/plugin-proposal-private-methods': 7.18.6(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/plugin-transform-object-assign': 7.29.7(@babel/core@7.29.20(supports-color@8.1.1))
-      '@babel/plugin-transform-react-jsx': 7.29.17(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/plugin-transform-runtime': 7.29.20(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/preset-env': 7.29.20(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/preset-react': 7.29.17(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/preset-typescript': 7.29.17(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/runtime': 7.29.20
-      babel-loader: 8.4.1(@babel/core@7.29.20(supports-color@8.1.1))(webpack@5.113.0)
-      typescript: 4.9.5
-      webpack: 5.113.0(webpack-cli@5.1.4)
-      webpack-bundle-analyzer: 4.10.2
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
 
   flarum-webpack-config@3.0.0(supports-color@8.1.1)(webpack@5.113.0):
     dependencies:
@@ -2709,12 +2637,6 @@ snapshots:
       emojis-list: 3.0.0
       json5: 1.0.2
 
-  loader-utils@2.0.4:
-    dependencies:
-      big.js: 5.2.2
-      emojis-list: 3.0.0
-      json5: 2.2.3
-
   locate-path@5.0.0:
     dependencies:
       p-locate: 4.1.0
@@ -2728,10 +2650,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  make-dir@3.1.0:
-    dependencies:
-      semver: 6.3.2
 
   merge-stream@2.0.0: {}
 
@@ -2835,12 +2753,6 @@ snapshots:
       is-core-module: 2.19.0
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
-
-  schema-utils@2.7.1:
-    dependencies:
-      '@types/json-schema': 7.0.15
-      ajv: 6.15.0
-      ajv-keywords: 3.5.2(ajv@6.15.0)
 
   schema-utils@3.3.0:
     dependencies:

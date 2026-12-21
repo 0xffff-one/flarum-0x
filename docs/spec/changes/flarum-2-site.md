@@ -1,7 +1,7 @@
 # Flarum 2.0.2 站点定制增量
 
-- Status: Proposed
-- Date: 2026-12-19
+- Status: Accepted
+- Date: 2026-12-21
 - Target Spec: [现状](../site-customizations.md)
 
 ## 载体收敛原则

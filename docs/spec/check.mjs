@@ -19,7 +19,7 @@ for (const fork of forks) {
     && readFileSync(provenance, 'utf8').trim(), `Missing or empty UPSTREAM.md in ${basename(fork)}`);
 }
 
-const delta = process.argv[2] || resolve(spec, 'changes/flarum-2-site.md');
+const delta = process.argv[2] ? resolve(process.argv[2]) : null;
 
 function read(path) {
   const text = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
@@ -28,7 +28,7 @@ function read(path) {
     const [file] = url.split('#');
     if (!file || /^\w+:/.test(file)) continue;
     const target = resolve(dirname(path), file);
-    assert(statSync(target, { throwIfNoEntry: false })?.isFile(), `broken link: ${url}`);
+    assert(statSync(target, { throwIfNoEntry: false })?.isFile(), `broken link in ${basename(path)}: ${url}`);
   }
   return text;
 }
@@ -52,14 +52,19 @@ function entries(body) {
   return declared;
 }
 
-// 1. Parse canonical category prefixes and current IDs from site-customizations.md.
+// 1. Parse canonical category prefixes, current IDs, and Verification Scenarios from site-customizations.md.
 const current = read(base);
 const canonicalPrefixes = new Set();
 const existing = new Set();
+let baseScenarios = null;
 const currentParts = current.split(/^## (.+)$/m);
 for (let i = 1; i < currentParts.length; i += 2) {
   const heading = currentParts[i].trim();
   const body = currentParts[i + 1];
+  if (heading === 'Verification Scenarios') {
+    baseScenarios = body;
+    continue;
+  }
   const m = heading.match(/^\d+\.\s+.+\(([A-Z]+)\)$/);
   if (!m) {
     assert.equal(entries(body).size, 0, `IDs declared outside a canonical category section: ## ${heading}`);
@@ -78,39 +83,48 @@ for (let i = 1; i < currentParts.length; i += 2) {
 }
 assert(canonicalPrefixes.size > 0, 'no canonical category prefixes found in site-customizations.md');
 for (const id of ids(current)) assert(existing.has(id), `unknown current ID: ${id}`);
+assert(baseScenarios !== null, 'missing Verification Scenarios section in site-customizations.md');
+const baseTested = ids(baseScenarios);
+for (const id of existing) assert(baseTested.has(id), `missing baseline scenario for ${id}`);
 
-// 2. Validate delta structure, canonical prefixes, coverage, and verification scenarios.
-const text = read(delta);
-assert.match(text, /^- Status: \S/m);
-assert.match(text, /^- Date: \d{4}-\d{2}-\d{2}$/m);
-const target = text.match(/^- Target Spec: \[.+?\]\(([^)]+)\)/m);
-assert(target && resolve(dirname(delta), target[1]) === base, 'wrong Target Spec');
-
-const sections = new Map();
-const required = ['ADDED', 'MODIFIED', 'REMOVED', 'Verification Scenarios'];
-const parts = text.split(/^## (.+)$/m);
-for (let i = 1; i < parts.length; i += 2) {
-  assert(!sections.has(parts[i]), `duplicate section: ${parts[i]}`);
-  if (required.includes(parts[i])) sections.set(parts[i], parts[i + 1]);
-}
-assert.deepEqual([...sections.keys()], required);
-
-const [added, modified, removed, scenarios] = sections.values();
 const known = new Set(existing);
-for (const id of entries(added)) {
-  const prefix = id.split('-')[0];
-  assert(canonicalPrefixes.has(prefix), `ADDED ID ${id} uses undeclared prefix ${prefix} (allowed: ${[...canonicalPrefixes].join(', ')})`);
-  assert(!existing.has(id), `duplicate declaration: ${id}`);
-  known.add(id);
+let deltaSummary = 'baseline only';
+
+// 2. Optionally validate an explicit delta proposal file passed as argv[2].
+if (delta) {
+  const text = read(delta);
+  const statusMatch = text.match(/^- Status: (\S+)/m);
+  assert(statusMatch, 'missing Status header in delta');
+  const status = statusMatch[1];
+  assert.match(text, /^- Date: \d{4}-\d{2}-\d{2}$/m);
+  const target = text.match(/^- Target Spec: \[.+?\]\(([^)]+)\)/m);
+  assert(target && resolve(dirname(delta), target[1]) === base, 'wrong Target Spec');
+
+  const sections = new Map();
+  const required = ['ADDED', 'MODIFIED', 'REMOVED', 'Verification Scenarios'];
+  const parts = text.split(/^## (.+)$/m);
+  for (let i = 1; i < parts.length; i += 2) {
+    assert(!sections.has(parts[i]), `duplicate section: ${parts[i]}`);
+    if (required.includes(parts[i])) sections.set(parts[i], parts[i + 1]);
+  }
+  assert.deepEqual([...sections.keys()], required);
+
+  const [added, modified, removed, scenarios] = sections.values();
+  for (const id of entries(added)) {
+    const prefix = id.split('-')[0];
+    assert(canonicalPrefixes.has(prefix), `ADDED ID ${id} uses undeclared prefix ${prefix}`);
+    if (status !== 'Accepted') {
+      assert(!existing.has(id), `duplicate declaration: ${id}`);
+    }
+    known.add(id);
+  }
+  const changed = entries([added, modified, removed].join('\n'));
+  assert(changed.size, 'empty delta');
+  const tested = ids(scenarios);
+  for (const id of ids(text)) assert(known.has(id), `unknown ID: ${id}`);
+  for (const id of changed) assert(tested.has(id), `missing scenario: ${id}`);
+  deltaSummary = `delta ${basename(delta)} (${status}, ${changed.size} covered IDs)`;
 }
-const changed = entries([added, modified, removed].join('\n'));
-assert(changed.size, 'empty delta');
-const tested = ids(scenarios);
-for (const id of ids(text)) assert(known.has(id), `unknown ID: ${id}`);
-if (basename(delta) === 'flarum-2-site.md') {
-  for (const id of existing) assert(changed.has(id), `missing delta: ${id}`);
-}
-for (const id of changed) assert(tested.has(id), `missing scenario: ${id}`);
 
 // 3. Validate patches/manifest.json against disk patches and canonical Spec IDs.
 const patchesDir = resolve(root, 'patches');
@@ -154,8 +168,8 @@ for (const entry of manifest.patches) {
 assert.equal(pendingMigrations, 0, "Move vendor migrations to the site runner");
 
 console.log(
-  `OK: ${forks.length} fork records, prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs, ` +
-  `${changed.size} covered IDs, ${manifest.patches.length} patches ` +
+  `OK: ${forks.length} fork records, prefixes [${[...canonicalPrefixes].join(', ')}], links, ${existing.size} current IDs (${baseTested.size} verified), ` +
+  `${deltaSummary}, ${manifest.patches.length} patches ` +
   `(candidate=${counts.candidate}, verified=${counts.verified}, retained=${counts.retained}; ` +
   `${pendingMigrations} pending vendor-migration remediation)`
 );

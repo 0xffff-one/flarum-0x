@@ -15,11 +15,8 @@ importers:
         specifier: ^1.0.2
         version: 1.0.3
       flarum-webpack-config:
-        specifier: 2.0.0
-        version: 2.0.0(supports-color@8.0.0)(webpack@5.113.0)
-      flarum-webpack-config-3:
-        specifier: npm:flarum-webpack-config@3.0.0
-        version: flarum-webpack-config@3.0.0(supports-color@8.0.0)(webpack@5.113.0)
+        specifier: 3.0.0
+        version: 3.0.0(supports-color@8.0.0)(webpack@5.113.0)
       prettier:
         specifier: ^2.7.1
         version: 2.7.1
@@ -784,13 +781,6 @@ packages:
     resolution: {integrity: sha512-Qts4KCLKG+waHc9C4m07weIY8qyeixoS0h6RnbsNVD6Fw+pEZGW3vTyObL3WXpE09Mq4Oi7/lBEyLmOiLtlYWQ==}
     engines: {node: '>=8'}
 
-  babel-loader@8.2.2:
-    resolution: {integrity: sha512-JvTd0/D889PQBtUXJ2PXaKU/pjZDMtHA9V2ecm+eNRmmBCMR09a+fmpGTNwnJtFmFl5Ei7Vy47LjBb+L0wQ99g==}
-    engines: {node: '>= 8.9'}
-    peerDependencies:
-      '@babel/core': ^7.0.0
-      webpack: '>=2'
-
   babel-loader@9.1.0:
     resolution: {integrity: sha512-Antt61KJPinUMwHwIIz9T5zfMgevnfZkEVWYDWlG888fgdvRRGD0JTuf/fFozQnfT+uq64sk1bmdHDy/mOEWnA==}
     engines: {node: '>= 14.15.0'}
@@ -865,10 +855,6 @@ packages:
 
   commander@2.20.0:
     resolution: {integrity: sha512-7j2y+40w61zy6YC2iRNpUe/NwhNyoXrYpHMrSunaMG64nRnaf96zO/KMQR4OyN/UnE5KLyEBnKHd4aG3rskjpQ==}
-
-  commander@6.2.0:
-    resolution: {integrity: sha512-zP4jEKbe8SHzKJYQmq8Y9gYjtO/POJLgIdKgV7B9qNmABVFVc+ctqSX6iXh4mCpJfRBOabiZ2YKPg8ciDw6C+Q==}
-    engines: {node: '>= 6'}
 
   commander@7.2.0:
     resolution: {integrity: sha512-QrWXB+ZQSVPmIWIhtEO9H+gwHaMGYiF5ChvoJ+K9ZGHG/sVsa6yiesAD1GC/x46sET00Xlwo1u49RVVVzvcSkw==}
@@ -958,11 +944,6 @@ packages:
 
   flarum-tsconfig@1.0.3:
     resolution: {integrity: sha512-//zFt0zFlPBukJvH0gRI4SQH1hLsUHYxZD+xVbuFdBaiJxmYxVMFWhmDrpA6kRT5miokZ8veuN28mwq1SzeGKw==}
-
-  flarum-webpack-config@2.0.0:
-    resolution: {integrity: sha512-IdH8SmPzrha1RYIx0VDowKu8Wbxb1X5GwpJ6McF6tWfmIEBOn0z2C2MKh3807cxumBx4DP3YvZCcO5Il8zJGhA==}
-    peerDependencies:
-      webpack: ^5.60.0
 
   flarum-webpack-config@3.0.0:
     resolution: {integrity: sha512-wqJlTL8vW4TXoY7TwjdN6oNdRaoec0F6ESmD3XX3hpjRt3NB7VGu0Y6XsNSA1wDa3v77Cz1vvOY590vqtIGQlQ==}
@@ -1229,10 +1210,6 @@ packages:
     engines: {node: '>= 0.4'}
     hasBin: true
 
-  schema-utils@2.6.5:
-    resolution: {integrity: sha512-5KXuwKziQrTVHh8j/Uxz+QUbxkaLW9X/86NBlx/gnKgtsZA2GIVMUn17qWhRFwF8jdYb3Dig5hRO/W5mZqy6SQ==}
-    engines: {node: '>= 8.9.0'}
-
   schema-utils@3.3.0:
     resolution: {integrity: sha512-pN/yOAvcC+5rQ5nERGuwrjLlYvLTbCibnZ1I7B1LaiAz9BRBlE9GMgE/eqV30P7aJQUf7Ddimy/RsbYO/GrVGg==}
     engines: {node: '>= 10.13.0'}
@@ -1299,11 +1276,6 @@ packages:
     resolution: {integrity: sha512-gduQwd1rOdDMGxFG1gEvhV88Oirdo2p+KjoYFU7k2g+i7n6AFFbDQ5kMPUsW0pNbfQsB/cwXvT1i4Bue0s9g5g==}
     engines: {node: '>=6'}
 
-  typescript@4.3.2:
-    resolution: {integrity: sha512-zZ4hShnmnoVnAHpVHWpTcxdv7dWP60S2FsydQLV8V5PbS3FifjWFFRiHSWpDJahly88PRyV5teTSLoq4eG7mKw==}
-    engines: {node: '>=4.2.0'}
-    hasBin: true
-
   typescript@4.9.3:
     resolution: {integrity: sha512-CIfGzTelbKNEnLpLdGFgdyKhG23CKdKgQPOBc+OUNrkJ2vr+KSzsSV5kq5iWhEQbok+quxgGzrAtGWCyU7tHnA==}
     engines: {node: '>=4.2.0'}
@@ -1340,11 +1312,6 @@ packages:
   watchpack@2.8.0:
     resolution: {integrity: sha512-4FxpPce9Z1mlqDKSKJDmsFrnlkQnWW41Ne3AnLGV1jQFNgzp4YJOw78Em68PiuWVPIzyc/4NwjU556BImZCT3w==}
     engines: {node: '>=10.13.0'}
-
-  webpack-bundle-analyzer@4.4.2:
-    resolution: {integrity: sha512-PIagMYhlEzFfhMYOzs5gFT55DkUdkyrJi/SxJp8EF3YMWhS+T9vvs2EoTetpk5qb6VsCq02eXTlRDOydRhDFAQ==}
-    engines: {node: '>= 10.13.0'}
-    hasBin: true
 
   webpack-bundle-analyzer@4.7.0:
     resolution: {integrity: sha512-j9b8ynpJS4K+zfO5GGwsAcQX4ZHpWV+yRiHDiL+bE0XHJ8NiPYLTNVQdlFYWxtpg9lfAQNlwJg16J9AJtFSXRg==}
@@ -2372,15 +2339,6 @@ snapshots:
     dependencies:
       color-convert: 2.0.1
 
-  babel-loader@8.2.2(@babel/core@7.29.19(supports-color@8.0.0))(webpack@5.113.0):
-    dependencies:
-      '@babel/core': 7.29.19(supports-color@8.0.0)
-      find-cache-dir: 3.3.2
-      loader-utils: 1.4.2
-      make-dir: 3.1.0
-      schema-utils: 2.6.5
-      webpack: 5.113.0(webpack-cli@5.1.4)
-
   babel-loader@9.1.0(@babel/core@7.29.19(supports-color@8.0.0))(webpack@5.113.0):
     dependencies:
       '@babel/core': 7.29.19(supports-color@8.0.0)
@@ -2461,8 +2419,6 @@ snapshots:
 
   commander@2.20.0: {}
 
-  commander@6.2.0: {}
-
   commander@7.2.0: {}
 
   commondir@1.0.1: {}
@@ -2533,27 +2489,6 @@ snapshots:
       '@types/mithril': 2.2.9
       '@types/throttle-debounce': 2.1.0
       dayjs: 1.11.23
-
-  flarum-webpack-config@2.0.0(supports-color@8.0.0)(webpack@5.113.0):
-    dependencies:
-      '@babel/core': 7.29.19(supports-color@8.0.0)
-      '@babel/plugin-proposal-class-properties': 7.18.6(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/plugin-proposal-private-methods': 7.18.6(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/plugin-transform-object-assign': 7.29.7(@babel/core@7.29.19(supports-color@8.0.0))
-      '@babel/plugin-transform-react-jsx': 7.29.17(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/plugin-transform-runtime': 7.29.18(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/preset-env': 7.29.17(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/preset-react': 7.29.17(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/preset-typescript': 7.29.17(@babel/core@7.29.19(supports-color@8.0.0))(supports-color@8.0.0)
-      '@babel/runtime': 7.29.19
-      babel-loader: 8.2.2(@babel/core@7.29.19(supports-color@8.0.0))(webpack@5.113.0)
-      typescript: 4.3.2
-      webpack: 5.113.0(webpack-cli@5.1.4)
-      webpack-bundle-analyzer: 4.4.2
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
 
   flarum-webpack-config@3.0.0(supports-color@8.0.0)(webpack@5.113.0):
     dependencies:
@@ -2746,11 +2681,6 @@ snapshots:
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
 
-  schema-utils@2.6.5:
-    dependencies:
-      ajv: 6.15.0
-      ajv-keywords: 3.5.2(ajv@6.15.0)
-
   schema-utils@3.3.0:
     dependencies:
       '@types/json-schema': 7.0.15
@@ -2812,8 +2742,6 @@ snapshots:
 
   totalist@1.1.0: {}
 
-  typescript@4.3.2: {}
-
   typescript@4.9.3: {}
 
   undici-types@8.9.0: {}
@@ -2842,21 +2770,6 @@ snapshots:
   watchpack@2.8.0:
     dependencies:
       graceful-fs: 4.2.12
-
-  webpack-bundle-analyzer@4.4.2:
-    dependencies:
-      acorn: 8.19.2
-      acorn-walk: 8.3.5
-      chalk: 4.1.0
-      commander: 6.2.0
-      gzip-size: 6.0.0
-      lodash: 4.18.1
-      opener: 1.5.2
-      sirv: 1.0.19
-      ws: 7.5.15
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
 
   webpack-bundle-analyzer@4.7.0:
     dependencies:
