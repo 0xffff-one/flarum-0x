@@ -4,9 +4,10 @@ namespace TheTurk\Diff\Api\Handlers;
 
 use Flarum\Extension\ExtensionManager;
 use Flarum\Http\RequestUtil;
+use Flarum\Http\SlugManager;
 use Flarum\Http\UrlGenerator;
 use Flarum\Post\Post;
-use Illuminate\Database\ConnectionInterface;
+use Flarum\User\User;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -23,10 +24,10 @@ use TheTurk\Diff\Models\Diff;
 class ListDiffHandler implements RequestHandlerInterface
 {
     public function __construct(
-        protected ConnectionInterface $db,
         protected UrlGenerator $url,
         protected ExtensionManager $extensions,
-        protected DiffPresenter $presenter
+        protected DiffPresenter $presenter,
+        protected SlugManager $slugManager
     ) {
     }
 
@@ -96,15 +97,18 @@ class ListDiffHandler implements RequestHandlerInterface
         }
 
         if ($users) {
-            $userRows = $this->db->table('users')->whereIn('id', array_keys($users))->get(['id', 'username', 'avatar_url']);
+            $userRows = User::whereIn('id', array_keys($users))->get();
+            $slugDriver = $this->slugManager->forResource(User::class);
             foreach ($userRows as $user) {
                 $included[] = [
                     'type' => 'users',
                     'id' => (string) $user->id,
                     'attributes' => [
                         'username' => $user->username,
-                        'displayName' => $user->username,
+                        'displayName' => $user->display_name,
                         'avatarUrl' => $user->avatar_url,
+                        'avatarSrcset' => $user->avatar_srcset,
+                        'slug' => $slugDriver->toSlug($user),
                     ],
                 ];
             }

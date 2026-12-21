@@ -54,7 +54,21 @@ try {
     $revision = static fn (int $n) => Diff::where('post_id', $id)->where('revision', $n)->firstOrFail();
     $list = static fn ($query) => json_decode((string) $api->withQueryParams($query)->get('/diff')->getBody(), true, 512, JSON_THROW_ON_ERROR);
     $numbers = static fn ($page) => array_column(array_column($page['data'], 'attributes'), 'revision');
+    $db->table('users')->where('id', $admin->id)->update(['avatar_url' => 'diff-avatar.webp']);
     $first = $list(['id' => $id]);
+    $includedUsers = [];
+    foreach ($first['included'] ?? [] as $item) {
+        if (($item['type'] ?? null) === 'users') {
+            $includedUsers[$item['id']] = $item['attributes'] ?? [];
+        }
+    }
+    $resolvedAdmin = User::findOrFail($admin->id);
+    $adminAttrs = $includedUsers[(string) $admin->id] ?? [];
+    $check(($adminAttrs['avatarUrl'] ?? null) === $resolvedAdmin->avatar_url
+        && str_contains((string) ($adminAttrs['avatarUrl'] ?? ''), '://')
+        && str_ends_with((string) ($adminAttrs['avatarUrl'] ?? ''), '/diff-avatar.webp')
+        && ($adminAttrs['displayName'] ?? null) === $resolvedAdmin->display_name
+        && ($adminAttrs['slug'] ?? '') !== '', 'included users resolve avatar URLs and display attributes');
     $next = $first['links']['next'] ?? '';
     parse_str((string) parse_url($next, PHP_URL_QUERY), $query);
     $second = $list($query ?: ['id' => $id, 'page' => ['offset' => 10]]);
