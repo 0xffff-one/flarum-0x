@@ -137,3 +137,22 @@ a {
     margin-top: 5px;
   }
 }
+
+// Prevent FoF OAuth's 24px label margin and core's narrow 200px container from
+// double-spacing the icon and truncating labels in login/signup modals.
+.LogInButtons {
+  width: 240px;
+  max-width: 100%;
+
+  .LogInButton {
+    justify-content: center;
+
+    .Button-icon {
+      margin-right: 0;
+    }
+  }
+
+  .FoFLogInButton .Button-label {
+    margin-left: 0;
+  }
+}

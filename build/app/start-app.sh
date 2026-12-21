@@ -3,7 +3,7 @@ set -eu
 cd /var/www/flarum
 test -s config.php || { echo 'Install or restore config before startup' >&2; exit 1; }
 (umask 077; mkdir -p /data/flarum/storage/locale)
-for dir in cache formatter less logs sessions tmp views; do
+for dir in cache formatter less logs sessions sitemaps tmp views; do
     mkdir -p "/data/flarum/storage/$dir"
 done
 mkdir -p /data/flarum/assets/avatars
