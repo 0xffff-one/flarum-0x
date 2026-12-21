@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+function expect(bool $condition, string $message): void
+{
+    if (!$condition) {
+        fwrite(STDERR, "FAIL: {$message}\n");
+        exit(1);
+    }
+}
+
 $script = '/var/www/flarum/build/app/render-config.php';
 if (!is_file($script)) {
     $script = dirname(__DIR__, 2) . '/build/app/render-config.php';
@@ -27,7 +35,7 @@ function runCompiler(string $script, string $outFile, array $env): array
         2 => ['pipe', 'w'],
     ];
     $proc = proc_open(['php', $script, $outFile], $descriptors, $pipes, null, $env);
-    assert(is_resource($proc));
+    expect(is_resource($proc), 'proc_open failed');
     fclose($pipes[0]);
     $stdout = stream_get_contents($pipes[1]);
     $stderr = stream_get_contents($pipes[2]);
@@ -37,7 +45,7 @@ function runCompiler(string $script, string $outFile, array $env): array
     return [$rc, (string) $stdout, (string) $stderr];
 }
 
-// 1. Happy path with *_FILE secrets, trailing newlines, and customHead file
+// 1. Happy path with *_FILE secrets, trailing newlines, prefetchUrlList, and customHead file
 $dbSecret = 'synthetic-db-secret-999';
 $redisSecret = 'synthetic-redis-secret-888';
 $s3Secret = 'synthetic-s3-secret-777';
@@ -64,21 +72,23 @@ $outFile = $tmpDir . '/compiled.php';
     'FLARUM_S3_PUBLIC_BASE_URL' => 'https://static.example.test',
     'FLARUM_FOF_UPLOAD_PREFIX' => 'files',
     'FLARUM_FETCH_IMAGE_SIZE_ALLOW_LIST' => 'static.example.test, cdn.example.test',
+    'FLARUM_PREFETCH_URL_LIST' => 'https://cdn.example.test, https://static.example.test',
     'FLARUM_CUSTOM_HEAD_FILE' => $tmpDir . '/head.html',
 ]);
-assert($rc === 0, "Expected rc=0, got {$rc}: {$err}");
-assert($out === '' && $err === '', "Compiler must produce zero output on success");
-assert((fileperms($outFile) & 0777) === 0640, 'Compiled config must have mode 0640');
+expect($rc === 0, "Expected rc=0, got {$rc}: {$err}");
+expect($out === '' && $err === '', 'Compiler must produce zero output on success');
+expect((fileperms($outFile) & 0777) === 0640, 'Compiled config must have mode 0640');
 
 $cfg = require $outFile;
-assert($cfg['url'] === 'https://forum.example.test');
-assert($cfg['cdnUrl'] === 'https://cdn.example.test');
-assert($cfg['database']['password'] === $dbSecret);
-assert($cfg['redisConfig']['password'] === $redisSecret);
-assert($cfg['disk_s3_config']['secret'] === $s3Secret);
-assert($cfg['fetch_image_size_allow_list'] === ['static.example.test', 'cdn.example.test']);
-assert($cfg['customHead'] === "<meta name=\"test\" content=\"ok\">\n");
-assert(!isset($cfg['img_proxy_base']), 'Empty img_proxy_base should be omitted');
+expect($cfg['url'] === 'https://forum.example.test', 'url mismatch');
+expect($cfg['cdnUrl'] === 'https://cdn.example.test', 'cdnUrl mismatch');
+expect($cfg['database']['password'] === $dbSecret, 'db password mismatch');
+expect($cfg['redisConfig']['password'] === $redisSecret, 'redis password mismatch');
+expect($cfg['disk_s3_config']['secret'] === $s3Secret, 's3 secret mismatch');
+expect($cfg['fetch_image_size_allow_list'] === ['static.example.test', 'cdn.example.test'], 'allowList mismatch');
+expect($cfg['prefetchUrlList'] === ['https://cdn.example.test', 'https://static.example.test'], 'prefetchUrlList mismatch');
+expect($cfg['customHead'] === "<meta name=\"test\" content=\"ok\">\n", 'customHead mismatch');
+expect(!isset($cfg['img_proxy_base']), 'Empty img_proxy_base should be omitted');
 
 // 2. Fail-closed on missing required secret & verify zero secret leakage in stderr
 [$rc2, $out2, $err2] = runCompiler($script, $tmpDir . '/fail1.php', [
@@ -88,8 +98,8 @@ assert(!isset($cfg['img_proxy_base']), 'Empty img_proxy_base should be omitted')
     'FLARUM_DB_USER' => 'flarum',
     'FLARUM_REDIS_PASSWORD' => $redisSecret,
 ]);
-assert($rc2 !== 0, 'Expected failure when FLARUM_DB_PASSWORD is missing');
-assert(!str_contains($out2 . $err2, $redisSecret), 'Error output must never echo secrets');
+expect($rc2 !== 0, 'Expected failure when FLARUM_DB_PASSWORD is missing');
+expect(!str_contains($out2 . $err2, $redisSecret), 'Error output must never echo secrets');
 
 // 3. Fail-closed on unreadable *_FILE path
 [$rc3, , $err3] = runCompiler($script, $tmpDir . '/fail2.php', [
@@ -99,7 +109,7 @@ assert(!str_contains($out2 . $err2, $redisSecret), 'Error output must never echo
     'FLARUM_DB_USER' => 'flarum',
     'FLARUM_DB_PASSWORD_FILE' => $tmpDir . '/does-not-exist',
 ]);
-assert($rc3 !== 0 && str_contains($err3, 'FLARUM_DB_PASSWORD_FILE'));
+expect($rc3 !== 0 && str_contains($err3, 'FLARUM_DB_PASSWORD_FILE'), 'Expected failure on missing *_FILE');
 
 // 4. Fail-closed on invalid URL
 [$rc4, , $err4] = runCompiler($script, $tmpDir . '/fail3.php', [
@@ -109,6 +119,6 @@ assert($rc3 !== 0 && str_contains($err3, 'FLARUM_DB_PASSWORD_FILE'));
     'FLARUM_DB_USER' => 'flarum',
     'FLARUM_DB_PASSWORD' => 'pw',
 ]);
-assert($rc4 !== 0 && str_contains($err4, 'FLARUM_URL'));
+expect($rc4 !== 0 && str_contains($err4, 'FLARUM_URL'), 'Expected failure on invalid URL');
 
 echo "render-config.php unit tests passed (4/4)\n";
