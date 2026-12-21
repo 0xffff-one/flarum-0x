@@ -404,3 +404,6 @@ app php flarum queue:work --stop-when-empty --max-jobs=100 --sleep=0 --tries=1 -
 echo "Redis delayed gap notification delivered, earlier read alert preserved"
 
 docker exec -i -u www-data "$name" php < "$(dirname "$0")/diff.php"
+# ASSET-01: flarum-emoji default CDN must not point at jsdelivr.
+[[ $(app php -r '$c=(require "site.php")->bootApp()->getContainer(); echo $c->make(Flarum\Settings\SettingsRepositoryInterface::class)->get("flarum-emoji.cdn");') == https://cdnjs.cloudflare.com/ajax/libs/twemoji/17.0.2/ ]]
+

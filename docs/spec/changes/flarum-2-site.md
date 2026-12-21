@@ -46,7 +46,7 @@
 
 ## REMOVED
 
-- **ASSET-01** 删除 Composer 两处 vendor sed；Pusher 已打包客户端，Emoji 改走 `flarum-emoji.cdn` 官方配置模板。其余外站前端资源依赖统一登记在 `FEATURE-02` 与 `FEATURE-06`，不再通过安装期脚本改写 `vendor/`。
+- **ASSET-01** 删除 Composer 两处 vendor sed；Pusher 已打包客户端，Emoji 改由 `SiteServiceProvider` 将 `flarum-emoji.cdn` 默认值覆写为 `https://cdnjs.cloudflare.com/ajax/libs/twemoji/17.0.2/`（避开 `cdn.jsdelivr.net`，且保留后台显式配置覆盖能力）。其余外站前端资源依赖统一登记在 `FEATURE-02` 与 `FEATURE-06`，不再通过安装期脚本改写 `vendor/`。
 - **SEC-03** 删除 Sitemap Provider 补丁，通过 Sitemap 3.1.0 官方 `removeResource` Extender 排除用户，不依赖后台默认值。Nginx 同时转发索引和编号分页，重建缓存并逐页检查 XML。
 - ASSET-05 / OPS-02：去掉根目录 dist-core 复制依赖和忽略平台要求的安装参数；仅在上游已修复且测试通过后移除对应 PHP 补丁。
 - OPS-03：移除 main 和手动构建对 latest 的写入及自动生产 dispatch；禁止从 PR 发布。
