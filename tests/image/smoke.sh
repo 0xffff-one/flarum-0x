@@ -431,3 +431,22 @@ forum_css=$(app curl -fsS http://127.0.0.1/assets/forum.css)
 [[ "$forum_css" == *".LogInButtons{width:240px"* || "$forum_css" == *".LogInButtons { width: 240px"* ]]
 [[ "$forum_css" == *".FoFLogInButton .Button-label{margin-left:0"* || "$forum_css" == *".FoFLogInButton .Button-label { margin-left: 0"* ]]
 echo "Apple Web Clip meta tags and OAuth LogInButtons CSS verified"
+
+# SEC-01: legacy multi-hop access_tokens.last_ip_address displays only the leading client IP without mutating DB.
+read -r legacy_token_id auth_token_id auth_token_val <<< "$(app php -r '
+    (require "site.php")->bootApp();
+    $legacy = Flarum\Http\SessionAccessToken::generate(1);
+    $legacy->last_ip_address = "198.51.100.10,203.0.113.5, 192.0.2.9";
+    $legacy->last_user_agent = "SmokeTest";
+    $legacy->save();
+    $auth = Flarum\Http\RememberAccessToken::generate(1);
+    $auth->save();
+    echo $legacy->id . " " . $auth->id . " " . $auth->token;
+')"
+legacy_ip=$(app curl -fsS -b "flarum_remember=${auth_token_val}" http://127.0.0.1/api/access-tokens \
+    | jq -r --arg id "$legacy_token_id" '.data[] | select(.id == $id) | .attributes.lastIpAddress')
+stored_ip=$(sql "select last_ip_address from test_access_tokens where id=${legacy_token_id}")
+sql "delete from test_access_tokens where id in (${legacy_token_id}, ${auth_token_id})"
+[[ "$legacy_ip" == "198.51.100.10" ]]
+[[ "$stored_ip" == "198.51.100.10,203.0.113.5, 192.0.2.9" ]]
+echo "SEC-01: AccessTokenResource legacy IP chain display verified losslessly"

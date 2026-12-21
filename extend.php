@@ -54,6 +54,21 @@ $backendExtenders = [
 
         return $latestComment && $latestComment->content === $content ? true : null;
     }),
+    (new Extend\ApiResource(\Flarum\Api\Resource\AccessTokenResource::class))
+        ->field('lastIpAddress', static fn (\Flarum\Api\Schema\Str $field) => $field->get(
+            static function (\Flarum\Http\AccessToken $token): ?string {
+                $raw = $token->last_ip_address;
+                if (!is_string($raw)) {
+                    return null;
+                }
+                $raw = trim($raw);
+                if ($raw === '') {
+                    return '';
+                }
+
+                return trim(explode(',', $raw, 2)[0]);
+            }
+        )),
     (new FoF\Sitemap\Extend\Sitemap())->removeResource(FoF\Sitemap\Resources\User::class),
     (new Extend\Formatter())->render(\Flarum0x\Extend\LegacyXml::class)->render(FormatImgs::class)->configure(ConfigureImgs::class)->configure(\Flarum0x\Asset\ConfigureHighlightJs::class),
 ];
