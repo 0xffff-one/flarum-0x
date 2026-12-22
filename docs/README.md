@@ -23,5 +23,5 @@ This repository is anchored on **Flarum 2.0.2** (PHP 8.5 / MySQL 8.4 LTS / Redis
 
 Retained for auditability and provenance; no longer active operational guides on the 2.0.2 baseline:
 
-- [flarum-core-1.8.16-upgrade-plan.md](flarum-core-1.8.16-upgrade-plan.md) — Historical 1.8.9 → 1.8.16 vendored-core upgrade plan (superseded by standard Composer `flarum/core` 2.0.2)
-- [fof-seo-upgrade.md](fof-seo-upgrade.md) — Historical 1.8 cutover runbook from `v17development/flarum-seo` to `fof/seo`
+- [archive/flarum-core-1.8.16-upgrade-plan.md](archive/flarum-core-1.8.16-upgrade-plan.md) — Historical 1.8.9 → 1.8.16 vendored-core upgrade plan (superseded by standard Composer `flarum/core` 2.0.2)
+- [archive/fof-seo-upgrade.md](archive/fof-seo-upgrade.md) — Historical 1.8 cutover runbook from `v17development/flarum-seo` to `fof/seo`

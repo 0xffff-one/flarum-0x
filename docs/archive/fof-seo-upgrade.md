@@ -1,4 +1,4 @@
-> **Historical record (Flarum 1.8)**: Retained for provenance only (`v17development/flarum-seo` → `fof/seo` 1.8 cutover). For the active Flarum 2.0.2 baseline, see [docs/README.md](README.md) and [docs/spec/site-customizations.md](spec/site-customizations.md).
+> **Historical record (Flarum 1.8)**: Retained for provenance only (`v17development/flarum-seo` → `fof/seo` 1.8 cutover). For the active Flarum 2.0.2 baseline, see [docs/README.md](../README.md) and [docs/spec/site-customizations.md](../spec/site-customizations.md).
 
 # Flarum 1.8: v17development SEO → fof/seo 3.0.6
 
