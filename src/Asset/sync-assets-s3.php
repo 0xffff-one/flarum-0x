@@ -52,9 +52,11 @@ register_shutdown_function($cleanup);
 
 /** @var FilesystemManager $filesystem */
 $filesystem = $container->make(Factory::class);
+$publicAssetsUrl = rtrim($filesystem->disk('flarum-assets')->url(''), '/');
 $stageDisk = $filesystem->build([
     'driver' => 'local',
     'root' => $stageDir,
+    'url' => $publicAssetsUrl,
     'visibility' => 'public',
 ]);
 $filesystem->set('flarum-assets', $stageDisk);
