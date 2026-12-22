@@ -495,3 +495,13 @@ echo "OPS-05 & ASSET-03: env/secrets compiled config mode (backend + frontend) a
 
 # FEATURE-04 observability: Passkey ErrorHandler logs scrubbed server diagnostics without leaking internals to client.
 docker exec -i -u www-data "$name" php < tests/site-php/passkey-error-handler.php
+
+# OPS-02: container nginx propagates X-Accel-Buffering: no for Flarum 2.1 EventStream (/api/streaming-check) without adding it to normal responses.
+api_hdrs=$(app curl -fsS -D - -o /dev/null http://127.0.0.1/api)
+if grep -qi '^x-accel-buffering:' <<< "$api_hdrs"; then
+    echo "Unexpected X-Accel-Buffering header on /api" >&2
+    exit 1
+fi
+stream_hdrs=$(app curl -fsS -D - -o /dev/null -H "Authorization: Token $token" http://127.0.0.1/api/streaming-check)
+grep -qi '^x-accel-buffering: no' <<< "$stream_hdrs"
+echo "OPS-02: container nginx X-Accel-Buffering propagation verified via /api/streaming-check"
