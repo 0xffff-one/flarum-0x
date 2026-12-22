@@ -59,6 +59,62 @@ $stageDisk = $filesystem->build([
 ]);
 $filesystem->set('flarum-assets', $stageDisk);
 
+// Buffer all revision writes in memory so a failed compile, S3 listing, or upload
+// can never flush partial revisions to MySQL during PHP shutdown (__destruct).
+$realVersioner = $container->make(VersionerInterface::class);
+$bufferedVersioner = new class($realVersioner) implements VersionerInterface {
+    /** @var array<string, ?string> */
+    private array $pending = [];
+
+    public function __construct(private VersionerInterface $inner) {}
+
+    public function putRevision(string $file, ?string $revision): void
+    {
+        $this->pending[$file] = $revision;
+    }
+
+    public function getRevision(string $file): ?string
+    {
+        return array_key_exists($file, $this->pending)
+            ? $this->pending[$file]
+            : $this->inner->getRevision($file);
+    }
+
+    public function getRevisions(): array
+    {
+        $revisions = $this->inner->getRevisions();
+        foreach ($this->pending as $file => $rev) {
+            if ($rev === null) {
+                unset($revisions[$file]);
+            } else {
+                $revisions[$file] = $rev;
+            }
+        }
+        return $revisions;
+    }
+
+    public function deferWrites(): void {}
+
+    public function flushWrites(): void {}
+
+    public function commitToInner(): void
+    {
+        if ($this->pending === []) {
+            return;
+        }
+        $this->inner->deferWrites();
+        try {
+            foreach ($this->pending as $file => $revision) {
+                $this->inner->putRevision($file, $revision);
+            }
+        } finally {
+            $this->inner->flushWrites();
+        }
+        $this->pending = [];
+    }
+};
+$container->instance(VersionerInterface::class, $bufferedVersioner);
+
 // 1. Publish core & extension static assets to local staging dir (zero S3 RTTs).
 $publishCmd = $container->make(AssetsPublishCommand::class);
 $publishRc = $publishCmd->run(new ArrayInput([]), new ConsoleOutput());
@@ -100,13 +156,10 @@ foreach ($required as $path) {
     }
 }
 
-// 3. Recompile all frontend assets locally with deferred DB revision writes
-// so asset_revisions are only committed after S3 uploads succeed.
+// 3. Recompile all frontend assets locally with revisions buffered in memory.
 $locales = $container->make(LocaleManager::class);
 $locales->clearCache();
 $settings = $container->make(SettingsRepositoryInterface::class);
-$versioner = $container->make(VersionerInterface::class);
-$versioner->deferWrites();
 
 $recompiledFrontends = [];
 foreach ($container->make(AssetManager::class)->all() as $assets) {
@@ -148,9 +201,43 @@ do {
     $token = !empty($res['IsTruncated']) ? (string) $res['NextContinuationToken'] : null;
 } while ($token !== null);
 
-// 5. Diff local staged files against remote ETag (MD5) + Size and upload only deltas concurrently.
+// 5. Preserve configured S3 PutObject options (same precedence as Flysystem AwsS3V3Adapter:
+// disk_s3_config.options merged with fly_config, with fly_config overriding options).
+$allowedUploadOptions = [
+    'ACL',
+    'CacheControl',
+    'ChecksumAlgorithm',
+    'ContentDisposition',
+    'ContentEncoding',
+    'ContentLanguage',
+    'Expires',
+    'Metadata',
+    'ObjectLockLegalHoldStatus',
+    'ObjectLockMode',
+    'ObjectLockRetainUntilDate',
+    'RequestPayer',
+    'ServerSideEncryption',
+    'SSECustomerAlgorithm',
+    'SSECustomerKey',
+    'SSECustomerKeyMD5',
+    'SSEKMSKeyId',
+    'StorageClass',
+    'Tagging',
+    'WebsiteRedirectLocation',
+];
+$mergedConfigOptions = array_merge(
+    is_array($s3['options'] ?? null) ? $s3['options'] : [],
+    is_array($s3['fly_config'] ?? null) ? $s3['fly_config'] : [],
+);
+$basePutOptions = array_intersect_key($mergedConfigOptions, array_flip($allowedUploadOptions));
+if (!array_key_exists('ACL', $basePutOptions)) {
+    $basePutOptions['ACL'] = 'public-read';
+} elseif ($basePutOptions['ACL'] === '' || $basePutOptions['ACL'] === null) {
+    unset($basePutOptions['ACL']);
+}
+
+// 6. Diff local staged files against remote ETag (MD5) + Size and upload only deltas concurrently.
 $mimeDetector = DiskS3Driver::createMimeTypeDetector();
-$acl = (string) ($s3['fly_config']['ACL'] ?? 'public-read');
 $concurrency = max(1, (int) (getenv('FLARUM_S3_SYNC_CONCURRENCY') ?: 8));
 
 $commands = [];
@@ -175,15 +262,12 @@ foreach ($it as $fileInfo) {
     }
 
     $ct = $mimeDetector->detectMimeTypeFromPath($rel) ?? 'application/octet-stream';
-    $params = [
+    $params = array_merge($basePutOptions, [
         'Bucket' => $bucket,
         'Key' => $prefix . $rel,
         'SourceFile' => $abs,
         'ContentType' => $ct,
-    ];
-    if ($acl !== '') {
-        $params['ACL'] = $acl;
-    }
+    ]);
     $commands[] = $client->getCommand('PutObject', $params);
 }
 
@@ -204,8 +288,8 @@ if ($uploaded > 0) {
     }
 }
 
-// 6. Commit deferred DB revisions only after all S3 uploads succeeded.
-$versioner->flushWrites();
+// 7. Commit buffered DB revisions only after all S3 uploads succeeded.
+$bufferedVersioner->commitToInner();
 foreach ($recompiledFrontends as $name) {
     $settings->delete('assets_dirty.' . $name);
 }
