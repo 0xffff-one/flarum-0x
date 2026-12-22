@@ -9,6 +9,7 @@ Customized [Flarum 2.0.2](https://github.com/flarum/flarum) distribution for the
 - **[AGENTS.md](AGENTS.md)** — Specification workflow, L1–L4 customization ladder, and public-repo guardrails
 - **[patches/README.md](patches/README.md)** — Minimal L3 vendor patch policy, verification, and offline site migrations
 - **[docs/release-gate.md](docs/release-gate.md)** — CI image verification vs. manual digest-pinned promotion gate
+- **[docs/deployment.md](docs/deployment.md)** — Container orchestration guide (MySQL 8.4, Redis 7, `OPS-05` `secrets:` + `tmpfs` mode)
 
 ## Architecture & Customization Layers
 

@@ -11,6 +11,7 @@ This repository is anchored on **Flarum 2.0.2** (PHP 8.5 / MySQL 8.4 LTS / Redis
 | [docs/spec/check.mjs](spec/check.mjs) | Automated validator for spec prefixes, ID coverage, markdown links, fork `UPSTREAM.md` records, and `patches/manifest.json` |
 | [patches/README.md](../patches/README.md) | L3 minimal vendor patch rules, local reproduction steps, and offline site migration commands |
 | [docs/release-gate.md](release-gate.md) | CI build separation and manual digest-pinned promotion gate |
+| [docs/deployment.md](deployment.md) | Container orchestration contract (MySQL 8.4, Redis 7, `OPS-05` `tmpfs` secrets mode, upgrade & cache safety) |
 
 ### Accepted Spec Change Proposals (`docs/spec/changes/`)
 
