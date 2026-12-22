@@ -138,4 +138,33 @@ expectTrue(
     'Expected MathRen custom CDN override to be preserved, got: ' . $resolvedCustom
 );
 
-echo "assets-disk-s3 unit tests passed (10/10)\n";
+// 4. Verify DiskS3Driver extension-first MIME detection prevents finfo misclassifying CSS as text/troff.
+$detector = DiskS3Driver::createMimeTypeDetector();
+$roffLikeCss = ".foo{color:red}\n.bar{display:block}\n";
+expectTrue(
+    $detector->detectMimeType('forum.css', $roffLikeCss) === 'text/css; charset=utf-8',
+    'Expected CSS to be detected as text/css; charset=utf-8, got: ' . (string) $detector->detectMimeType('forum.css', $roffLikeCss)
+);
+expectTrue(
+    $detector->detectMimeType('forum.js', 'console.log(1);') === 'application/javascript; charset=utf-8',
+    'Expected JS to be detected as application/javascript; charset=utf-8'
+);
+expectTrue(
+    $detector->detectMimeType('fonts/fa-solid-900.woff', 'wOFF') === 'font/woff',
+    'Expected WOFF to be detected as font/woff'
+);
+expectTrue(
+    $detector->detectMimeType('katex/fonts/KaTeX_Main-Regular.ttf', 'true') === 'font/ttf',
+    'Expected TTF to be detected as font/ttf'
+);
+expectTrue(
+    $detector->detectMimeType('forum.js.map', '{"version":3}') === 'application/json; charset=utf-8',
+    'Expected sourcemap to be detected as application/json; charset=utf-8'
+);
+$pngHeader = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89";
+expectTrue(
+    $detector->detectMimeType('blob-without-ext', $pngHeader) === 'image/png',
+    'Expected extensionless PNG bytes to fall back to finfo image/png, got: ' . (string) $detector->detectMimeType('blob-without-ext', $pngHeader)
+);
+
+echo "assets-disk-s3 unit tests passed (16/16)\n";

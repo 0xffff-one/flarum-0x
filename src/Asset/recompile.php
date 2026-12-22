@@ -19,4 +19,5 @@ foreach ($container->make(AssetManager::class)->all() as $assets) {
     ))->recompile();
     $settings->delete('assets_dirty.'.$assets->getName());
     echo 'Recompiled '.$assets->getName().PHP_EOL;
+    gc_collect_cycles();
 }
