@@ -17,7 +17,7 @@ class DiskS3Driver implements DriverInterface
     public function build(string $diskName, SettingsRepositoryInterface $settings, Config $config, array $localConfig): Cloud
     {
         $s3 = $config['disk_s3_config'];
-        $sdk = Arr::except($s3, ['bucket', 'options', 'stream_reads', 'public_base_url', 'fly_config', 'key', 'secret', 'token']);
+        $sdk = Arr::except($s3, ['bucket', 'options', 'stream_reads', 'public_base_url', 'disk_urls', 'fly_config', 'key', 'secret', 'token']);
         if (!empty($s3['key']) && !empty($s3['secret'])) {
             $sdk['credentials'] = Arr::only($s3, ['key', 'secret', 'token']);
         }
@@ -26,7 +26,24 @@ class DiskS3Driver implements DriverInterface
             options: $s3['options'] ?? [], streamReads: $s3['stream_reads'] ?? false);
         $urls = ['bucket' => $s3['bucket'], 'root' => $diskName];
         if (!empty($s3['public_base_url'])) $urls['url'] = $s3['public_base_url'];
+        $filesystem = new Filesystem($adapter, $s3['fly_config'] ?? []);
 
-        return new CloudDisk(new Filesystem($adapter, $s3['fly_config'] ?? []), $adapter, $urls, $client);
+        $diskUrl = is_array($s3['disk_urls'] ?? null) ? ($s3['disk_urls'][$diskName] ?? null) : null;
+        if (is_string($diskUrl) && $diskUrl !== '') {
+            $baseUrl = rtrim($diskUrl, '/');
+            return new class($filesystem, $adapter, $urls, $client, $baseUrl) extends CloudDisk {
+                public function __construct($driver, $adapter, array $config, S3Client $client, private string $diskBaseUrl)
+                {
+                    parent::__construct($driver, $adapter, $config, $client);
+                }
+
+                public function url($path)
+                {
+                    return $this->concatPathToUrl($this->diskBaseUrl, ltrim($path, '/'));
+                }
+            };
+        }
+
+        return new CloudDisk($filesystem, $adapter, $urls, $client);
     }
 }

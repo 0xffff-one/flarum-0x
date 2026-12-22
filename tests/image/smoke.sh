@@ -505,3 +505,6 @@ fi
 stream_hdrs=$(app curl -fsS -D - -o /dev/null -H "Authorization: Token $token" http://127.0.0.1/api/streaming-check)
 grep -qi '^x-accel-buffering: no' <<< "$stream_hdrs"
 echo "OPS-02: container nginx X-Accel-Buffering propagation verified via /api/streaming-check"
+
+# ASSET-02: flarum-assets disk_s3 URL prefix and Flysystem site-asset publisher verified.
+docker exec -i -u www-data "$name" php < tests/site-php/assets-disk-s3.php

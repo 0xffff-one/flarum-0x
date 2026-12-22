@@ -23,11 +23,7 @@ case ${1:-app} in
     publish-assets)
         umask 022
         php flarum assets:publish
-        test -s public/assets/extensions/the-turk-mathren/katex/katex.min.js
-        test -s public/assets/extensions/the-turk-mathren/katex/katex.min.css
-        mkdir -p public/assets/hljs-loader
-        cp resources/assets/hljs-loader/loader.min.js public/assets/hljs-loader/loader.min.js
-        test -s public/assets/hljs-loader/loader.min.js
+        php src/Asset/publish-site-assets.php
         test -s vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js
         php src/Asset/recompile.php ;;
     recompile-assets) umask 022; exec php src/Asset/recompile.php ;;
