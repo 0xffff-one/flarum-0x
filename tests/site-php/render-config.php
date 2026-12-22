@@ -71,6 +71,7 @@ $outFile = $tmpDir . '/compiled.php';
     'FLARUM_S3_SECRET_FILE' => $tmpDir . '/s3_secret',
     'FLARUM_S3_ENDPOINT' => 'https://s3.example.test',
     'FLARUM_S3_PUBLIC_BASE_URL' => 'https://static.example.test',
+    'FLARUM_S3_DISK_URLS' => '{"flarum-assets":"https://forum.example.test/assets/"}',
     'FLARUM_FOF_UPLOAD_PREFIX' => 'files',
     'FLARUM_FETCH_IMAGE_SIZE_ALLOW_LIST' => 'static.example.test, cdn.example.test',
     'FLARUM_PREFETCH_URL_LIST' => 'https://cdn.example.test, https://static.example.test',
@@ -87,6 +88,7 @@ expect($cfg['database']['password'] === $dbSecret, 'db password mismatch');
 expect($cfg['redisConfig']['password'] === $redisSecret, 'redis password mismatch');
 expect($cfg['disk_driver'] === ['flarum-avatars' => 'disk_s3'], 'disk_driver map mismatch');
 expect($cfg['disk_s3_config']['secret'] === $s3Secret, 's3 secret mismatch');
+expect(($cfg['disk_s3_config']['disk_urls'] ?? null) === ['flarum-assets' => 'https://forum.example.test/assets'], 's3 disk_urls mismatch');
 expect($cfg['fetch_image_size_allow_list'] === ['static.example.test', 'cdn.example.test'], 'allowList mismatch');
 expect($cfg['prefetchUrlList'] === ['https://cdn.example.test', 'https://static.example.test'], 'prefetchUrlList mismatch');
 expect($cfg['customHead'] === "<meta name=\"test\" content=\"ok\">\n", 'customHead mismatch');
@@ -123,4 +125,20 @@ expect($rc3 !== 0 && str_contains($err3, 'FLARUM_DB_PASSWORD_FILE'), 'Expected f
 ]);
 expect($rc4 !== 0 && str_contains($err4, 'FLARUM_URL'), 'Expected failure on invalid URL');
 
-echo "render-config.php unit tests passed (4/4)\n";
+// 5. Fail-closed on invalid FLARUM_S3_DISK_URLS (non-HTTP URL or non-object JSON)
+[$rc5, , $err5] = runCompiler($script, $tmpDir . '/fail4.php', [
+    'FLARUM_URL' => 'https://forum.example.test',
+    'FLARUM_DB_HOST' => 'mysql',
+    'FLARUM_DB_NAME' => 'flarum',
+    'FLARUM_DB_USER' => 'flarum',
+    'FLARUM_DB_PASSWORD' => 'pw',
+    'FLARUM_S3_BUCKET' => 'bucket-test',
+    'FLARUM_S3_KEY' => 'k',
+    'FLARUM_S3_SECRET' => 's',
+    'FLARUM_S3_ENDPOINT' => 'https://s3.example.test',
+    'FLARUM_S3_PUBLIC_BASE_URL' => 'https://static.example.test',
+    'FLARUM_S3_DISK_URLS' => '{"flarum-assets":"ftp://bad.example"}',
+]);
+expect($rc5 !== 0 && str_contains($err5, 'FLARUM_S3_DISK_URLS'), 'Expected failure on invalid FLARUM_S3_DISK_URLS');
+
+echo "render-config.php unit tests passed (5/5)\n";

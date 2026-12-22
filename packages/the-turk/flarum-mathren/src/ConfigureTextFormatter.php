@@ -94,7 +94,7 @@ class ConfigureTextFormatter
                             <xsl:attribute name="data-s9e-livepreview-onrender">if(typeof katex!==\'undefined\')this.parentNode.removeChild(this)</xsl:attribute>
                             <xsl:attribute name="integrity">'.$this->util->get('sri_katex').'</xsl:attribute>
                             <xsl:attribute name="onload">katex.render((typeof ascii2tex!==\'undefined\') ? ascii2tex.parse(this.parentNode.innerText) : this.parentNode.innerText, this.parentNode, '.$options.')</xsl:attribute>
-                            <xsl:attribute name="src">'.$this->util->get('cdn_katex').'</xsl:attribute>
+                            <xsl:attribute name="src">'.$this->resolveKatexUrl().'</xsl:attribute>
                         </script>
                     </span>'
                 );
@@ -109,7 +109,7 @@ class ConfigureTextFormatter
                             <xsl:attribute name="data-s9e-livepreview-onrender">if(typeof katex!==\'undefined\')this.parentNode.removeChild(this)</xsl:attribute>
                             <xsl:attribute name="integrity">'.$this->util->get('sri_katex').'</xsl:attribute>
                             <xsl:attribute name="onload">katex.render(this.parentNode.innerText, this.parentNode, '.$options.')</xsl:attribute>
-                            <xsl:attribute name="src">'.$this->util->get('cdn_katex').'</xsl:attribute>
+                            <xsl:attribute name="src">'.$this->resolveKatexUrl().'</xsl:attribute>
                         </script>
                     </span>'
                 );
@@ -124,5 +124,28 @@ class ConfigureTextFormatter
             // ignore line breaks
             $tag->rules->disableAutoLineBreaks();
         }
+    }
+
+    private function resolveKatexUrl(): string
+    {
+        $configured = trim($this->util->get('cdn_katex'));
+        $defaultLocal = '/assets/extensions/the-turk-mathren/katex/katex.min.js';
+        if ($configured !== '' && $configured !== $defaultLocal) {
+            return $configured;
+        }
+
+        if (function_exists('resolve')) {
+            try {
+                $url = resolve(\Illuminate\Contracts\Filesystem\Factory::class)
+                    ->disk('flarum-assets')
+                    ->url('extensions/the-turk-mathren/katex/katex.min.js');
+                if (is_string($url) && $url !== '') {
+                    return $url;
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        return $defaultLocal;
     }
 }
