@@ -1,3 +1,5 @@
+> **Historical record (Flarum 1.8)**: Retained for provenance only. `flarum-0x` now runs standard Composer `flarum/core` 2.0.2; see [docs/README.md](../README.md) and [docs/spec/site-customizations.md](../spec/site-customizations.md).
+
 # Flarum Core 1.8.16 Upgrade Plan
 
 ## Context

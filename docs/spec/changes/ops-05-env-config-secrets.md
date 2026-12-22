@@ -1,6 +1,6 @@
 # 环境变量与密钥分离配置模式（OPS-05）
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
 - Target Spec: [现状](../site-customizations.md)
 
