@@ -18,7 +18,7 @@
 - **CORE-02** `[目标载体：L3 最小 Vendor Patch]` 保留 2 条 `retained` 补丁并最小化 rebase 至 `v2.1.0`（`flarum-core-2.1.0-posting.patch`、`flarum-tags-2.1.0.patch`）。上游 `#5858` 虽在 `Post::insertAndSetId()` 增加行锁，但仍采用 `MAX(number)+1`（删尾帖仍会重号），因此继续保留 `discussions.allocated_number` 单调分配；因 `performInsert()` 写入整型 `number`，上游 `insertAndSetId()` 自动跳过重复加锁。同步刷新 `patches/{apply.sh,manifest.json,upstream.sha256,patched.sha256}`。
 - **ASSET-02** `[目标载体：L1/L2 站点代码 + 上游核心]` 2.1.0 核心通过 `ServeXsltPolyfill` 中间件直接提供 `/xslt-polyfill` 路由（`#5723`），不再向 `public/assets/xslt-polyfill/` 发布静态文件；懒加载 JS chunk 采用内容寻址文件名 `<name>.<32-hex-revision>.js`（`#5678`）。
 - **ASSET-05** `[目标载体：部署与构建层 + PHP 按需编译]` `build/app/start-app.sh` 的 `publish-assets` 改校验 `vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js`，不再要求 `public/assets/xslt-polyfill/` 存在；仍严禁执行触发 Redis `FLUSHDB` 的 `php flarum cache:clear`。
-- **FEATURE-02** `[目标载体：L1/L2 前端扩展层]` `resources/extend.php` 改为通过 `$document->meta['apple-mobile-web-app-*']` 写入 Apple Web Clip 元标签，与 2.1 核心 `HomeScreenApp` 自动去重；标题读取优先 `forum_short_name`（承接 `fof/pwa 2.1.1` 迁移后的核心设置），保留 `.OxStatusBarCap` 与 `viewport-fit=cover`。
+- **FEATURE-02** `[目标载体：L1/L2 前端扩展层]` `resources/extend.php` 改为通过 `$document->meta['apple-mobile-web-app-*']` 写入 Apple Web Clip 元标签，与 2.1 核心 `HomeScreenApp` 自动去重；标题读取优先 `forum_short_name`（承接 `fof/pwa 2.1.1` 迁移后的核心设置），移除已被 `fof/pwa 2.1.1` 迁入核心并删除的 `FoF\PWA\IconSize` / `fof-pwa.icon_*` 图标遍历代码，保留 `.OxStatusBarCap` 与 `viewport-fit=cover`。
 - **FEATURE-07** `[目标载体：上游扩展]` `fof/pwa` 由 `2.0.1` 升至 `2.1.1`，自动迁移既有 `fof-pwa.shortName` / `backgroundColor` / `display` / `icon_512_path` 至核心设置并保留现有 VAPID 密钥与订阅表。
 
 ## REMOVED

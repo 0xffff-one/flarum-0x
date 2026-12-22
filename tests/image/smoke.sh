@@ -422,12 +422,12 @@ app test -s public/sitemaps/sitemap.xml
 echo "Sitemap cache mode and writable public/sitemaps symlink verified"
 
 # Verify Apple Web Clip meta tags and OAuth LogInButtons layout CSS.
-app php -r '$s=(require "site.php")->bootApp()->getContainer()->make(Flarum\Settings\SettingsRepositoryInterface::class); $s->set("fof-pwa.icon_256_path", "pwa-icon-256.png"); $s->set("fof-pwa.shortName", "");'
+app php -r '$s=(require "site.php")->bootApp()->getContainer()->make(Flarum\Settings\SettingsRepositoryInterface::class); $s->set("forum_short_name", "");'
 home_html=$(app curl -fsS http://127.0.0.1/)
 [[ "$home_html" == *'<meta name="apple-mobile-web-app-capable" content="yes">'* ]]
+[[ $(grep -o 'name="apple-mobile-web-app-capable"' <<< "$home_html" | wc -l) == 1 ]]
 [[ "$home_html" == *'<meta name="apple-mobile-web-app-status-bar-style" content="default">'* ]]
 [[ "$home_html" == *'<meta name="apple-mobile-web-app-title" content="Synthetic Forum">'* ]]
-[[ "$home_html" == *'<link rel="apple-touch-icon" sizes="256x256" href="http://127.0.0.1/assets/pwa-icon-256.png">'* ]]
 forum_css=$(app curl -fsS http://127.0.0.1/assets/forum.css)
 [[ "$forum_css" == *".LogInButtons{width:240px"* || "$forum_css" == *".LogInButtons { width: 240px"* ]]
 [[ "$forum_css" == *".FoFLogInButton .Button-label{margin-left:0"* || "$forum_css" == *".FoFLogInButton .Button-label { margin-left: 0"* ]]
