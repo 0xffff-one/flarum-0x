@@ -34,7 +34,6 @@ COPY src/ src/
 COPY migrations/ migrations/
 COPY resources/ resources/
 COPY public/index.php public/
-COPY public/jump/ public/jump/
 COPY build/app/zzz-forum.conf /usr/local/etc/php-fpm.d/
 COPY build/nginx/nginx.conf /etc/nginx/
 COPY build/nginx/snippets /etc/nginx/snippets
