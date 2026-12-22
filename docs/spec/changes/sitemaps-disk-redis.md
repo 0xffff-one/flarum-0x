@@ -6,7 +6,7 @@
 
 ## 背景与目标
 
-`fof/sitemap` 在 `cache` 模式下默认将索引与分页 XML（生产约 256 KB）写入本地 `/data/flarum/storage/sitemaps`，是 `flarum-assets` 迁出 R2 后应用容器残留的最后一块有状态单机目录；同时 Sitemap 随发帖与定时构建持续更新，不适合反复读写对象存储。本次变更通过 Flarum 官方 `Extend\Filesystem()->driver()` 新增可插拔 `disk_redis` 驱动（复用既有 `redisConfig` 与 `predis/predis`），使共享主机/无 Redis 环境保持本地盘降级默认，生产容器通过 `FLARUM_DISK_DRIVER` 将 `flarum-sitemaps` 无缝切入 Redis。
+`fof/sitemap` 在 `cache` 模式下默认将体积较小、随发帖持续更新的索引与分页 XML写入本地 `/data/flarum/storage/sitemaps`，是 `flarum-assets` 迁出 R2 后应用容器残留的最后一块有状态单机目录；同时 Sitemap 随发帖与定时构建持续更新，不适合反复读写对象存储。本次变更通过 Flarum 官方 `Extend\Filesystem()->driver()` 新增可插拔 `disk_redis` 驱动（复用既有 `redisConfig` 与 `predis/predis`），使共享主机/无 Redis 环境保持本地盘降级默认，生产容器通过 `FLARUM_DISK_DRIVER` 将 `flarum-sitemaps` 无缝切入 Redis。
 
 ## ADDED
 

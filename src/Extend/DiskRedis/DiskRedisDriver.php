@@ -32,7 +32,12 @@ final class DiskRedisDriver implements DriverInterface
             $params['password'] = (string) $redisCfg['password'];
         }
 
-        $client = new Client($params);
+        $options = [];
+        if (isset($redisCfg['prefix']) && is_string($redisCfg['prefix']) && $redisCfg['prefix'] !== '') {
+            $options['prefix'] = $redisCfg['prefix'];
+        }
+
+        $client = new Client($params, $options);
         $adapter = new RedisFlysystemAdapter($client, $diskName);
         $filesystem = new Filesystem($adapter);
         $baseUrl = rtrim((string) ($localConfig['url'] ?? ($config->url() . '/' . $diskName)), '/');

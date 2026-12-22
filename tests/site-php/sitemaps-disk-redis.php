@@ -68,13 +68,33 @@ expectTrue($files === ['sitemap-0.xml', 'sitemap.xml'], 'Expected listContents/f
 $disk->delete('sitemap.xml');
 expectTrue(!$disk->exists('sitemap.xml'), 'Expected deleted key to no longer exist');
 
+// 3. Verify redisConfig['prefix'] isolates disks sharing the same Redis DB
+$prefixA = 'tenantA:' . getmypid() . ':';
+$prefixB = 'tenantB:' . getmypid() . ':';
+$diskA = $driver->build('flarum-sitemaps', $settings, new Config(['url' => 'https://a.example.com', 'redisConfig' => ['prefix' => $prefixA] + $redisCfg]), ['url' => 'https://a.example.com/sitemaps']);
+$diskB = $driver->build('flarum-sitemaps', $settings, new Config(['url' => 'https://b.example.com', 'redisConfig' => ['prefix' => $prefixB] + $redisCfg]), ['url' => 'https://b.example.com/sitemaps']);
+$diskA->put('sitemap.xml', '<a/>');
+$diskB->put('sitemap.xml', '<b/>');
+expectTrue($diskA->get('sitemap.xml') === '<a/>' && $diskB->get('sitemap.xml') === '<b/>', 'Expected different redisConfig prefixes to isolate disk keys');
+$diskA->delete('sitemap.xml');
+expectTrue(!$diskA->exists('sitemap.xml') && $diskB->exists('sitemap.xml'), 'Expected deleting in tenantA not to affect tenantB');
+
 // Cleanup test hash keys
-$client = new Client([
+$baseParams = [
     'scheme' => 'tcp',
     'host' => (string) $redisCfg['host'],
     'port' => (int) ($redisCfg['port'] ?? 6379),
     'database' => (int) ($redisCfg['database'] ?? 1),
-] + (!empty($redisCfg['password']) ? ['password' => (string) $redisCfg['password']] : []));
-$client->del(["flarum:disk:{$diskName}:files", "flarum:disk:{$diskName}:meta"]);
+] + (!empty($redisCfg['password']) ? ['password' => (string) $redisCfg['password']] : []);
+$rawClient = new Client($baseParams);
+$origPrefix = is_string($redisCfg['prefix'] ?? null) ? $redisCfg['prefix'] : '';
+$rawClient->del([
+    "{$origPrefix}flarum:disk:{$diskName}:files",
+    "{$origPrefix}flarum:disk:{$diskName}:meta",
+    "{$prefixA}flarum:disk:flarum-sitemaps:files",
+    "{$prefixA}flarum:disk:flarum-sitemaps:meta",
+    "{$prefixB}flarum:disk:flarum-sitemaps:files",
+    "{$prefixB}flarum:disk:flarum-sitemaps:meta",
+]);
 
-echo "sitemaps-disk-redis unit tests passed (7/7)\n";
+echo "sitemaps-disk-redis unit tests passed (9/9)\n";
