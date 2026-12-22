@@ -27,7 +27,7 @@
 - **默认向后兼容**：未在 `FLARUM_DISK_DRIVER` 中为 `flarum-assets` 指定 `disk_s3` 时，继续使用本地 `flarum-assets` 磁盘，现有单机部署零配置变更即可升级镜像。
 - **切换至 `disk_s3`**：
   1. 预先将站点自有静态文件（如 favicon、PWA/Apple 图标等非 `assets:publish` 产物）同步至对象存储的 `flarum-assets/` 前缀；
-  2. 如采用主域同源路径（例如 `/assets/`），先在边缘反代配置 `/assets/` 直连对象存储源站的 `/flarum-assets/` 前缀及缓存/回源策略，并在 `disk_s3_config.disk_urls` 中映射 `flarum-assets`；
+  2. 如采用主域同源路径（例如 `/assets/`），先在边缘反代配置 `/assets/` 直连对象存储源站的 `/flarum-assets/` 前缀及缓存/回源策略，并在 `disk_s3_config.disk_urls`（`FLARUM_CONFIG_MODE=env` 下通过 `FLARUM_S3_DISK_URLS` JSON 对象传入并经 `render-config.php` 校验）中映射 `flarum-assets`；
   3. 更新 `FLARUM_DISK_DRIVER` 启用 `"flarum-assets":"disk_s3"`，部署后执行 `/start-app.sh publish-assets`（覆盖扩展发布、`publish-site-assets.php` 与 `recompile.php`，严禁执行 `cache:clear`），核验前后台 HTML 中的 CSS/JS、懒加载 chunk、字体、KaTeX 与 `hljs-loader` 均返回 200。
 - **回滚边界**：若对象存储读写或边缘代理异常，将 `FLARUM_DISK_DRIVER` 中的 `flarum-assets` 切回本地驱动（或移除该键）、恢复边缘 `/assets/` 回源，并重新执行 `/start-app.sh publish-assets` 即可无损恢复本地磁盘发布与读取，不涉及数据库不可逆迁移。
 

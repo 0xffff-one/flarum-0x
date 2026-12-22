@@ -173,6 +173,23 @@ if ($s3Bucket !== null) {
             'ACL' => (string) readEnvOrFile('FLARUM_S3_ACL', false, 'public-read'),
         ],
     ];
+    $s3DiskUrlsRaw = readEnvOrFile('FLARUM_S3_DISK_URLS');
+    if ($s3DiskUrlsRaw !== null) {
+        $decoded = json_decode(trim($s3DiskUrlsRaw), true);
+        if (!is_array($decoded) || array_is_list($decoded)) {
+            fail('FLARUM_S3_DISK_URLS JSON must be an object mapping disk names to HTTP(S) URLs');
+        }
+        $diskUrls = [];
+        foreach ($decoded as $diskName => $diskUrl) {
+            if (!is_string($diskName) || trim($diskName) === '' || !is_string($diskUrl)) {
+                fail('FLARUM_S3_DISK_URLS entries must map non-empty disk names to HTTP(S) URLs');
+            }
+            $diskUrls[$diskName] = validateHttpUrl("FLARUM_S3_DISK_URLS[{$diskName}]", $diskUrl);
+        }
+        if ($diskUrls !== []) {
+            $config['disk_s3_config']['disk_urls'] = $diskUrls;
+        }
+    }
 }
 
 $uploadPrefix = readEnvOrFile('FLARUM_FOF_UPLOAD_PREFIX');
