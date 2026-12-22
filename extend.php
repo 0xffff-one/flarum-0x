@@ -6,6 +6,7 @@ use Flarum\Foundation\Paths;
 use Flarum\Http\RequestUtil;
 use Flarum\Http\UrlGenerator;
 use Flarum\Post\CommentPost;
+use Flarum0x\Extend\DiskRedis\DiskRedisDriver;
 use Flarum0x\Extend\DiskS3\DiskS3Driver;
 use Flarum0x\Extend\ImageSize\ConfigureImgs;
 use Flarum0x\Extend\ImageSize\FormatImgs;
@@ -30,6 +31,9 @@ foreach (['flarum-assets' => 'assets', 'flarum-avatars' => 'assets/avatars'] as 
 }
 if (!empty($config['disk_s3_config'])) {
     $filesystem->driver('disk_s3', DiskS3Driver::class);
+}
+if (!empty($config['redisConfig'])) {
+    $filesystem->driver('disk_redis', DiskRedisDriver::class);
 }
 
 $backendExtenders = [

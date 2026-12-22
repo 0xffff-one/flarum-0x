@@ -422,6 +422,19 @@ app test -s public/sitemaps/sitemap.xml
 [[ $(app curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1/sitemap.xml) == 200 ]]
 echo "Sitemap cache mode and writable public/sitemaps symlink verified"
 
+# Verify disk_redis driver for flarum-sitemaps (unit + real fof:sitemap:build E2E with zero local XML writes).
+docker exec -i -u www-data "$name" php < tests/site-php/sitemaps-disk-redis.php
+docker exec "$name" php -r '$p="/data/flarum/config.php"; $c=require $p; $c["disk_driver"]=["flarum-sitemaps"=>"disk_redis"]; file_put_contents($p, "<?php return ".var_export($c, true).";");'
+docker exec "$name" sh -ec 'kill -USR2 $(cat /run/php-fpm.pid 2>/dev/null || pgrep -o php-fpm)'
+app sh -ec 'rm -f /data/flarum/storage/sitemaps/*.xml'
+app php flarum fof:sitemap:build
+app sh -ec 'test -z "$(ls -A /data/flarum/storage/sitemaps/*.xml 2>/dev/null || true)"'
+app curl -fsS http://127.0.0.1/sitemap.xml | grep -q '<sitemapindex'
+app curl -fsS http://127.0.0.1/sitemap-0.xml | grep -q '<urlset'
+docker exec "$name" php -r '$p="/data/flarum/config.php"; $c=require $p; unset($c["disk_driver"]); file_put_contents($p, "<?php return ".var_export($c, true).";");'
+docker exec "$name" sh -ec 'kill -USR2 $(cat /run/php-fpm.pid 2>/dev/null || pgrep -o php-fpm)'
+echo "SEC-03: flarum-sitemaps disk_redis E2E verified with zero local XML files"
+
 # Verify Apple Web Clip meta tags and OAuth LogInButtons layout CSS.
 app php -r '$s=(require "site.php")->bootApp()->getContainer()->make(Flarum\Settings\SettingsRepositoryInterface::class); $s->set("forum_short_name", "");'
 home_html=$(app curl -fsS http://127.0.0.1/)

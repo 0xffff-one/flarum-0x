@@ -47,7 +47,7 @@
 
 - **SEC-01** `[载体：上游默认 + L1 展示兼容 + 部署反代层]` 以 `REMOTE_ADDR` 为准，由部署层 Nginx 通过 `set_real_ip_from` + `real_ip_header X-Forwarded-For` + `real_ip_recursive on` 从可信代理链提取客户端真实 IP；根 `extend.php` 通过 `Extend\ApiResource(AccessTokenResource::class)` 在展示历史多值记录时无损截断首项，不修改数据库原值。
 - **SEC-02** `[载体：L2 站点代码]` 通过 `AvatarServiceProvider` 禁止远程头像导入、保留本地上传。运行时强制 `fof-oauth.disable_avatars` 开启，创建注册令牌前剥离 `avatar_url` / `avatar_url_2x` / `avatar_url_3x`，读取历史令牌时在内存中过滤相同字段；站点绑定的 `DisabledAvatarDownloader` 直接返回空值，覆盖账号关联与历史队列任务。[注册与关联回归测试](../../tests/image/avatar.php)覆盖新旧令牌和禁用策略。
-- **SEC-03** `[载体：L1 官方 Extender + 部署层]` 通过 `fof/sitemap 3.1.0` 官方 `removeResource` Extender 排除用户资源，不依赖后台默认值或 vendor patch；缓存目录持久化至 `www-data` 属主的 `/data/flarum/storage/sitemaps`（`public/sitemaps` 软链），Nginx 同时转发索引和编号分页。
+- **SEC-03** `[载体：L1 官方 Extender + 部署层]` 通过 `fof/sitemap 3.1.0` 官方 `removeResource` Extender 排除用户资源，不依赖后台默认值或 vendor patch；缓存默认持久化至 `www-data` 属主的 `/data/flarum/storage/sitemaps`（`public/sitemaps` 软链），并支持经 `FLARUM_DISK_DRIVER` 切换至 `disk_redis`（`src/Extend/DiskRedis/DiskRedisDriver.php`，复用 `redisConfig` 写入 Redis Hash）以消除单机磁盘依赖；Nginx 同时转发索引和编号分页。
 - **SEC-04** `[载体：配置与数据边界]` 按组维护 `group_permission`，核对扩展、标签范围、上传与 SEO 管理权限；权限迁移缺映射或冲突即停，不扩大默认权限。
 
 ## 4. 核心运行与数据一致性 (CORE)
