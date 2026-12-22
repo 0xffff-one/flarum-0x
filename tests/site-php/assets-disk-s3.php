@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require '/var/www/flarum/vendor/autoload.php';
 
+use Flarum\Formatter\XsltPolyfill;
 use Flarum\Foundation\Config;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum0x\Asset\ConfigureHighlightJs;
@@ -167,4 +168,28 @@ expectTrue(
     'Expected extensionless PNG bytes to fall back to finfo image/png, got: ' . (string) $detector->detectMimeType('blob-without-ext', $pngHeader)
 );
 
-echo "assets-disk-s3 unit tests passed (16/16)\n";
+// 5. Verify XsltPolyfill::url() resolves static .js path through flarum-assets disk (both S3 prefix and disk_urls).
+$xsltVersion = XsltPolyfill::version();
+expectTrue(is_string($xsltVersion) && $xsltVersion !== '', 'Expected XsltPolyfill::version() to be non-empty');
+$xsltS3Url = XsltPolyfill::url($defaultConfig);
+expectTrue(
+    $xsltS3Url === 'https://static.example.com/flarum-assets/xslt-polyfill/xslt-polyfill.min.js?v=' . rawurlencode($xsltVersion),
+    'Expected XsltPolyfill::url() to resolve via flarum-assets S3 disk, got: ' . (string) $xsltS3Url
+);
+$container->instance(Factory::class, new class($sameOriginAssetsDisk) implements Factory {
+    public function __construct(private $assetsDisk) {}
+    public function disk($name = null)
+    {
+        if ($name === 'flarum-assets') {
+            return $this->assetsDisk;
+        }
+        throw new RuntimeException('Unexpected disk request: ' . (string) $name);
+    }
+});
+$xsltSameOriginUrl = XsltPolyfill::url($overrideConfig);
+expectTrue(
+    $xsltSameOriginUrl === 'https://forum.example.com/assets/xslt-polyfill/xslt-polyfill.min.js?v=' . rawurlencode($xsltVersion),
+    'Expected XsltPolyfill::url() to respect disk_urls override, got: ' . (string) $xsltSameOriginUrl
+);
+
+echo "assets-disk-s3 unit tests passed (19/19)\n";

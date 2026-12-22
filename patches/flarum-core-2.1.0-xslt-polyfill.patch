@@ -1,0 +1,34 @@
+--- a/src/Formatter/XsltPolyfill.php	2026-12-22 17:05:00.038179756 +0000
++++ b/src/Formatter/XsltPolyfill.php	2026-12-22 17:05:00.038179756 +0000
+@@ -20,13 +20,30 @@
+      */
+     public const PATH = '/xslt-polyfill';
+ 
++    public const ASSET_PATH = 'xslt-polyfill/xslt-polyfill.min.js';
++
+     public static function url(Config $config): ?string
+     {
+         if (self::findSource() === null) {
+             return null;
+         }
+ 
+-        $url = rtrim((string) $config->url(), '/').self::PATH;
++        $url = null;
++        if (function_exists('resolve')) {
++            try {
++                $resolved = resolve(FilesystemFactory::class)
++                    ->disk('flarum-assets')
++                    ->url(self::ASSET_PATH);
++                if (is_string($resolved) && $resolved !== '') {
++                    $url = $resolved;
++                }
++            } catch (\Throwable) {
++            }
++        }
++
++        if ($url === null) {
++            $url = rtrim((string) $config->url(), '/').'/assets/'.self::ASSET_PATH;
++        }
+ 
+         if (($version = self::version()) !== null) {
+             $url .= '?v='.rawurlencode($version);

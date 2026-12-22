@@ -8,7 +8,11 @@
       "L3-minimal-vendor-patch",
       "L4-vendored-fork"
     ],
-    "dispositions": ["candidate", "verified", "retained"],
+    "dispositions": [
+      "candidate",
+      "verified",
+      "retained"
+    ],
     "forbid_vendor_migrations": true
   },
   "patches": [
@@ -16,7 +20,9 @@
       "file": "flarum-core-2.1.0-posting.patch",
       "package": "flarum/core",
       "version": "v2.1.0",
-      "spec_ids": ["CORE-02"],
+      "spec_ids": [
+        "CORE-02"
+      ],
       "disposition": "retained",
       "why_not_extender": "Eloquent Post::performInsert and HasHooks::createAction have no official Flarum 2 extender hook; Post model cannot be swapped via container binding.",
       "adds_vendor_migration": false,
@@ -28,13 +34,30 @@
       "file": "flarum-tags-2.1.0.patch",
       "package": "flarum/tags",
       "version": "v2.1.0",
-      "spec_ids": ["CORE-02"],
+      "spec_ids": [
+        "CORE-02"
+      ],
       "disposition": "retained",
       "why_not_extender": "Patch locks validated $newTagIds immediately before tags()->sync(); Discussion\\Event\\Saving only sees raw request data and has not yet passed an equivalent multi-tag/edit concurrency matrix.",
       "adds_vendor_migration": false,
       "reopen_condition": "Migrate to L2 only after an independent multi-tag, reverse-order, duplicate-ID, and edit-discussion concurrency matrix proves zero-deadlock equivalence.",
       "exit_condition": "Remove patch once L2 equivalence matrix passes or upstream flarum/tags locks tags before sync.",
       "verification": "bash tests/image/smoke.sh && concurrent same-tag discussion creation suite"
+    },
+    {
+      "file": "flarum-core-2.1.0-xslt-polyfill.patch",
+      "package": "flarum/core",
+      "version": "v2.1.0",
+      "spec_ids": [
+        "ASSET-02",
+        "ASSET-05"
+      ],
+      "disposition": "retained",
+      "why_not_extender": "Document::makeXsltPolyfillLoader() is private and calls static XsltPolyfill::url() directly with no extender hook; serving an extensionless /xslt-polyfill route through PHP-FPM bypasses standard CDN static caching and couples a pure static bundle to PHP.",
+      "adds_vendor_migration": false,
+      "reopen_condition": "Re-evaluate if upstream Flarum core exposes an extender/config for the XSLT polyfill URL or resumes serving it as a .js asset via flarum-assets.",
+      "exit_condition": "Upstream Flarum core serves XSLT polyfill as a static .js asset on flarum-assets or provides an official URL override extender.",
+      "verification": "bash tests/image/smoke.sh && tests/site-php/assets-disk-s3.php"
     }
   ]
 }
