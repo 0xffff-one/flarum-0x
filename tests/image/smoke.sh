@@ -491,3 +491,6 @@ FLARUM_CONFIG_MODE=env php -r '
 rm -f /tmp/smoke-db-pass /tmp/smoke-custom-head.html /run/flarum/config.php
 ENVTEST
 echo "OPS-05 & ASSET-03: env/secrets compiled config mode (backend + frontend) and empty img_proxy_base verified"
+
+# FEATURE-04 observability: Passkey ErrorHandler logs scrubbed server diagnostics without leaking internals to client.
+docker exec -i -u www-data "$name" php < tests/site-php/passkey-error-handler.php
