@@ -1,4 +1,4 @@
-f98412d56f8d18b758c44515265bfc599c2608a121d3d5d5df0e580792b40578  flarum/core/src/Post/Post.php
+10e6d67f2116510ac69455c12717e3bac50c4bab6e8fd3d9c463f93a71d7341e  flarum/core/src/Post/Post.php
 dd533c91cc3fba7b00d0b5c7856be7c8bdb5cda3a6bc9f525745f06a5fb17281  flarum/core/src/Api/Resource/Concerns/HasHooks.php
 250cc880c4001ac41d990d511a71d2e3224aa44801aa75ff8c8fb45ff58f2951  flarum/core/src/Discussion/Command/ReadDiscussionHandler.php
-b9760cba936e3da407d09221aa0da6a797e9eb233b717e3168c311520dc62bda  flarum/tags/src/Api/DiscussionResourceFields.php
+52e680e2ba3de028297ff77a024e75810ab65c368957066cad66584869194b7a  flarum/tags/src/Api/DiscussionResourceFields.php

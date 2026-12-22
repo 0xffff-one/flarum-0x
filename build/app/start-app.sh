@@ -28,8 +28,7 @@ case ${1:-app} in
         mkdir -p public/assets/hljs-loader
         cp resources/assets/hljs-loader/loader.min.js public/assets/hljs-loader/loader.min.js
         test -s public/assets/hljs-loader/loader.min.js
-        test -s public/assets/xslt-polyfill/xslt-polyfill.min.js
-        test -s public/assets/xslt-polyfill/dist/xslt-wasm.js
+        test -s vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js
         php src/Asset/recompile.php ;;
     recompile-assets) umask 022; exec php src/Asset/recompile.php ;;
     queue) exec php flarum queue:work --verbose --tries=3 --timeout=90 ;;

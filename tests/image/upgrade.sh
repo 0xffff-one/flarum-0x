@@ -26,10 +26,10 @@ reject 'Unknown column' site site-migrate --offline
 [[ $(sql 'select sum(allocated_number),max(post_number_index) from test_discussions') == $'0\t10' ]]
 sql 'alter table test_discussion_user rename column unavailable to last_read_post_number'
 site site-migrate --offline
-[[ $(sql "select value from test_settings where test_settings.key='version'") == 2.0.2 ]]
+[[ $(sql "select value from test_settings where test_settings.key='version'") == 2.1.0 ]]
 [[ $(sql "select group_concat(allocated_number order by id) from test_discussions") == 10,12,9,13 ]]
 [[ $(sql "select count(*) from test_posts where first_post_approval_counted is not null") == 0 ]]
-echo '1.8.23 -> 2.0.2 resumed with tail, read, live and last floors 10,12,9,13'
+echo '1.8.23 -> 2.1.0 resumed with tail, read, live and last floors 10,12,9,13'
 state() {
     sql 'checksum table test_site_migrations,test_migrations,test_discussions,test_posts,test_discussion_user,test_settings'
 }
