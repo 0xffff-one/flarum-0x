@@ -2,3 +2,4 @@
 dd533c91cc3fba7b00d0b5c7856be7c8bdb5cda3a6bc9f525745f06a5fb17281  flarum/core/src/Api/Resource/Concerns/HasHooks.php
 250cc880c4001ac41d990d511a71d2e3224aa44801aa75ff8c8fb45ff58f2951  flarum/core/src/Discussion/Command/ReadDiscussionHandler.php
 52e680e2ba3de028297ff77a024e75810ab65c368957066cad66584869194b7a  flarum/tags/src/Api/DiscussionResourceFields.php
+5744626d61dabe9f40030a225a8008d2844c1ea6119482247d275f08e2f3ecc5  flarum/core/src/Formatter/XsltPolyfill.php

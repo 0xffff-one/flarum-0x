@@ -100,7 +100,8 @@ app curl --retry 6 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1/ -o
 app curl -fsS http://127.0.0.1/api | jq -e '.data.attributes.title == "Synthetic Forum"'
 app php flarum info
 app /start-app.sh publish-assets
-app curl -fsS http://127.0.0.1/xslt-polyfill | cmp - <(app cat vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js)
+app curl -fsS http://127.0.0.1/assets/xslt-polyfill/xslt-polyfill.min.js | cmp - <(app cat vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js)
+app curl -fsS http://127.0.0.1/ | grep -q "/assets/xslt-polyfill/xslt-polyfill.min.js?v="
 
 token=$(openssl rand -hex 24)
 sql "insert into test_api_keys (\`key\`,user_id,created_at) values ('$token',1,now())"
@@ -321,7 +322,7 @@ app sh -ec '
         test "$(stat -c %a "$file")" = 644
         test "$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1/assets/$file")" = 200
     done
-    test "$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1/xslt-polyfill")" = 200
+    test "$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1/assets/xslt-polyfill/xslt-polyfill.min.js")" = 200
     echo "Nginx served forum.js, XSLT and $(find js -name "*.js" | wc -l) rebuilt chunks"
 '
 docker exec -i -u www-data "$name" sh -ec 'while read -r file revision; do test -s "public/assets/${file%.js}.${revision}.js"; done' <<< "$before"

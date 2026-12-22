@@ -13,6 +13,7 @@ apply() {
     patch --batch --forward --fuzz=0 -d "$1" -p1 < "../patches/$2.patch"
 }
 apply flarum/core flarum-core-2.1.0-posting
+apply flarum/core flarum-core-2.1.0-xslt-polyfill
 apply flarum/tags flarum-tags-2.1.0
 sha256sum -c ../patches/patched.sha256
 while read -r hash file; do
