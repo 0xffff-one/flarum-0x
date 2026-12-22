@@ -239,6 +239,14 @@ if (!array_key_exists('ACL', $basePutOptions)) {
 }
 
 // 6. Diff local staged files against remote ETag (MD5) + Size and upload only deltas concurrently.
+// Force a full upload when S3 upload options changed since the last sync (or FLARUM_S3_SYNC_FORCE=1)
+// so updated CacheControl / ACL / encryption metadata always propagates to existing objects.
+ksort($basePutOptions);
+$optionsFingerprint = hash('sha256', json_encode($basePutOptions, JSON_THROW_ON_ERROR));
+$optionsKey = 'flarum_0x.s3_assets_options_hash';
+$forceUpload = getenv('FLARUM_S3_SYNC_FORCE') === '1'
+    || $settings->get($optionsKey) !== $optionsFingerprint;
+
 $mimeDetector = DiskS3Driver::createMimeTypeDetector();
 $concurrency = max(1, (int) (getenv('FLARUM_S3_SYNC_CONCURRENCY') ?: 8));
 
@@ -258,7 +266,7 @@ foreach ($it as $fileInfo) {
     $md5 = strtolower((string) md5_file($abs));
     $total++;
 
-    if (isset($remoteIndex[$rel]) && $remoteIndex[$rel]['etag'] === $md5 && $remoteIndex[$rel]['size'] === $size) {
+    if (!$forceUpload && isset($remoteIndex[$rel]) && $remoteIndex[$rel]['etag'] === $md5 && $remoteIndex[$rel]['size'] === $size) {
         $skipped++;
         continue;
     }
@@ -290,8 +298,9 @@ if ($uploaded > 0) {
     }
 }
 
-// 7. Commit buffered DB revisions only after all S3 uploads succeeded.
+// 7. Commit buffered DB revisions and upload-options fingerprint only after all S3 uploads succeeded.
 $bufferedVersioner->commitToInner();
+$settings->set($optionsKey, $optionsFingerprint);
 foreach ($recompiledFrontends as $name) {
     $settings->delete('assets_dirty.' . $name);
 }
