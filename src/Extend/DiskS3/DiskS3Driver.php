@@ -76,14 +76,20 @@ class DiskS3Driver implements DriverInterface
         };
     }
 
-    public function build(string $diskName, SettingsRepositoryInterface $settings, Config $config, array $localConfig): Cloud
+    public static function createS3Client(array $s3): S3Client
     {
-        $s3 = $config['disk_s3_config'];
         $sdk = Arr::except($s3, ['bucket', 'options', 'stream_reads', 'public_base_url', 'disk_urls', 'fly_config', 'key', 'secret', 'token']);
         if (!empty($s3['key']) && !empty($s3['secret'])) {
             $sdk['credentials'] = Arr::only($s3, ['key', 'secret', 'token']);
         }
-        $client = new S3Client($sdk + ['version' => 'latest']);
+
+        return new S3Client($sdk + ['version' => 'latest']);
+    }
+
+    public function build(string $diskName, SettingsRepositoryInterface $settings, Config $config, array $localConfig): Cloud
+    {
+        $s3 = $config['disk_s3_config'];
+        $client = self::createS3Client($s3);
         $adapter = new AwsS3V3Adapter(
             $client,
             $s3['bucket'],

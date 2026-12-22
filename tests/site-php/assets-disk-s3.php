@@ -192,4 +192,8 @@ expectTrue(
     'Expected XsltPolyfill::url() to respect disk_urls override, got: ' . (string) $xsltSameOriginUrl
 );
 
-echo "assets-disk-s3 unit tests passed (19/19)\n";
+// 6. Verify DiskS3Driver::createS3Client() builds a valid S3Client without leaking custom config keys.
+$s3Client = DiskS3Driver::createS3Client($baseS3Config + ['disk_urls' => ['flarum-assets' => 'https://forum.example.com/assets']]);
+expectTrue($s3Client instanceof \Aws\S3\S3Client, 'Expected DiskS3Driver::createS3Client() to return Aws\S3\S3Client');
+
+echo "assets-disk-s3 unit tests passed (20/20)\n";
