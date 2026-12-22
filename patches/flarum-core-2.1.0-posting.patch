@@ -1,6 +1,6 @@
 --- a/src/Post/Post.php
 +++ b/src/Post/Post.php
-@@ -80,4 +80,21 @@
+@@ -82,4 +82,21 @@
      public static string $type = '';
 
 +    protected function performInsert(Builder $query)
@@ -22,7 +22,7 @@
 +    }
      public static function boot()
      {
-@@ -92,10 +96,5 @@
+@@ -94,10 +98,5 @@
              $db = static::getConnectionResolver()->connection();
 
 -            $post->number = new Expression('('.

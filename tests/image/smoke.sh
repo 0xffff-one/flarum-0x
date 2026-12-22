@@ -100,7 +100,7 @@ app curl --retry 6 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1/ -o
 app curl -fsS http://127.0.0.1/api | jq -e '.data.attributes.title == "Synthetic Forum"'
 app php flarum info
 app /start-app.sh publish-assets
-app curl -fsS http://127.0.0.1/assets/xslt-polyfill/xslt-polyfill.min.js | cmp - <(app cat vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js)
+app curl -fsS http://127.0.0.1/xslt-polyfill | cmp - <(app cat vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js)
 
 token=$(openssl rand -hex 24)
 sql "insert into test_api_keys (\`key\`,user_id,created_at) values ('$token',1,now())"
@@ -316,14 +316,15 @@ app curl -fsS http://127.0.0.1/ -o /dev/null
 app sh -ec '
     cd public/assets
     for dir in $(find js -type d); do test "$(stat -c %a "$dir")" = 755; done
-    for file in forum.js $(find js -name "*.js") xslt-polyfill/xslt-polyfill.min.js xslt-polyfill/dist/xslt-wasm.js; do
+    for file in forum.js $(find js -name "*.js"); do
         test -s "$file"
         test "$(stat -c %a "$file")" = 644
         test "$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1/assets/$file")" = 200
     done
+    test "$(curl -sS -o /dev/null -w "%{http_code}" "http://127.0.0.1/xslt-polyfill")" = 200
     echo "Nginx served forum.js, XSLT and $(find js -name "*.js" | wc -l) rebuilt chunks"
 '
-docker exec -i -u www-data "$name" sh -ec 'while read -r file revision; do test -s "public/assets/$file"; done' <<< "$before"
+docker exec -i -u www-data "$name" sh -ec 'while read -r file revision; do test -s "public/assets/${file%.js}.${revision}.js"; done' <<< "$before"
 echo 'Redis sentinel, flush counters and DB revisions preserved'
 
 # Force the FPM worker to create directories, independent of CLI publication.

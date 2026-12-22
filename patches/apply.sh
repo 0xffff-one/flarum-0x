@@ -6,14 +6,14 @@ require_version() {
     test ! -L "$1"
     php -r 'require "autoload.php"; exit(Composer\InstalledVersions::getPrettyVersion($argv[1]) === $argv[2] ? 0 : 1);' "$1" "$2"
 }
-require_version flarum/core v2.0.2
-require_version flarum/tags v2.0.2
+require_version flarum/core v2.1.0
+require_version flarum/tags v2.1.0
 sha256sum -c ../patches/upstream.sha256
 apply() {
     patch --batch --forward --fuzz=0 -d "$1" -p1 < "../patches/$2.patch"
 }
-apply flarum/core flarum-core-2.0.2-posting
-apply flarum/tags flarum-tags-2.0.2
+apply flarum/core flarum-core-2.1.0-posting
+apply flarum/tags flarum-tags-2.1.0
 sha256sum -c ../patches/patched.sha256
 while read -r hash file; do
     php -l "$file"
