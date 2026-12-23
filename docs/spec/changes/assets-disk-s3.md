@@ -16,7 +16,7 @@
 
 - **ASSET-01** `[目标载体：L2 站点代码]` `s9e` 代码高亮加载器 `hljs-loader/loader.min.js` 改由 `src/Asset/publish-site-assets.php` 写入当前 `flarum-assets` 磁盘，并由 `src/Asset/ConfigureHighlightJs.php` 通过 `disk('flarum-assets')->url(...)` 解析运行时地址（无容器单测场景回退为 `/assets/hljs-loader/loader.min.js`），不引入 `cdn.jsdelivr.net`。
 - **ASSET-02** `[目标载体：L1/L2 站点代码]` `src/Extend/DiskS3/DiskS3Driver.php` 支持可选配置 `disk_s3_config.disk_urls`（按磁盘名映射公开 URL 前缀），覆盖 `url()` 返回值而不改动 S3 对象键前缀（`<diskName>/<path>`）与预签名 URL 行为；未配置时完全保留既有 `public_base_url/<diskName>/<path>` 语义；同时为 `AwsS3V3Adapter` 注入扩展名优先的 `MimeTypeDetector`（`.css`/`.js`/字体/sourcemap 优先按扩展名设置 `Content-Type`，无扩展名时回退 `finfo`），避免压缩 CSS 被误判为 `text/troff`。`packages/the-turk/flarum-mathren/src/ConfigureTextFormatter.php` 对默认 `/assets/extensions/the-turk-mathren/katex/katex.min.js` 改走 `disk('flarum-assets')->url(...)`，同时原样保留后台自定义 CDN 地址。
-- **ASSET-05** `[目标载体：部署与构建层]` `build/app/start-app.sh` 的 `publish-assets` 不再直接执行本地 `cp` / `test -s public/assets/...`，改为在 `php flarum assets:publish` 之后运行 `php src/Asset/publish-site-assets.php`，通过 Flysystem 验证 `extensions/the-turk-mathren/katex/katex.min.{js,css}` 与 `hljs-loader/loader.min.js` 均已发布且非空。
+- **ASSET-05** `[目标载体：部署与构建层]` `build/app/start-app.sh` 的 `publish-assets` 不再直接执行本地 `cp` / `test -s public/assets/...`，改为在 `php flarum assets:publish` 之后运行 `php src/Asset/publish-site-assets.php`，通过 Flysystem 验证 `extensions/the-turk-mathren/katex/katex.min.{js,css}` 与 `hljs-loader/loader.min.js` 均已发布且非空；当 `flarum-assets` 使用 `disk_s3` 时，`publish-assets` 自动切换至 `src/Asset/sync-assets-s3.php` 本地暂存编译 + `ListObjectsV2` ETag/MD5 增量比对 + `Aws\CommandPool` 并发上传（全部成功后再原子提交 `asset_revisions`，任一上传失败即非零退出阻断）。
 
 ## REMOVED
 

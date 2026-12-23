@@ -22,10 +22,20 @@ case ${1:-app} in
     # Run once after migrations, before opening the site to traffic.
     publish-assets)
         umask 022
-        php flarum assets:publish
-        php src/Asset/publish-site-assets.php
-        test -s vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js
-        php src/Asset/recompile.php ;;
+        if php -r '
+            $cfgPath = (getenv("FLARUM_CONFIG_MODE") === "env" && is_file("/run/flarum/config.php"))
+                ? "/run/flarum/config.php"
+                : "/var/www/flarum/config.php";
+            $cfg = is_file($cfgPath) ? (require $cfgPath) : [];
+            exit((($cfg["disk_driver"]["flarum-assets"] ?? null) === "disk_s3" && !empty($cfg["disk_s3_config"])) ? 0 : 1);
+        '; then
+            php src/Asset/sync-assets-s3.php
+        else
+            php flarum assets:publish
+            php src/Asset/publish-site-assets.php
+            test -s vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js
+            php src/Asset/recompile.php
+        fi ;;
     recompile-assets) umask 022; exec php src/Asset/recompile.php ;;
     queue) exec php flarum queue:work --verbose --tries=3 --timeout=90 ;;
     scheduler)
