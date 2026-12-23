@@ -1,5 +1,4 @@
 import Dropdown from 'flarum/common/components/Dropdown';
-import DiffList from './DiffList';
 import Icon from 'flarum/common/components/Icon';
 import DiffListState from '../states/DiffListState';
 
@@ -64,7 +63,7 @@ export default class DiffDropdown extends Dropdown {
             {app.translator.trans('the-turk-diff.forum.revisionInfo', { revisionCount })}
           </h4>
         </div>
-        {this.showing ? <DiffList state={this.listState}></DiffList> : ''}
+        {this.showing && this.diffList ? this.diffList.component({ state: this.listState }) : ''}
       </div>
     );
   }
@@ -74,5 +73,11 @@ export default class DiffDropdown extends Dropdown {
    */
   onclick() {
     this.listState.load();
+    if (!this.diffList) {
+      import('./DiffList').then(({ default: DiffList }) => {
+        this.diffList = DiffList;
+        m.redraw();
+      });
+    }
   }
 }
