@@ -1,7 +1,6 @@
 import app from 'flarum/forum/app';
 import { platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/typescript-types';
-import PasskeyAliasSetModal from '../components/PasskeyAliasSetModal';
 
 let isPlatformAuthenticatorIsAvailable: boolean | null = null;
 
@@ -32,7 +31,7 @@ export async function createPasskeyCredential() {
 }
 
 async function requireSetAlias(id: string) {
-  // @ts-ignore
+  const { default: PasskeyAliasSetModal } = await import('../components/PasskeyAliasSetModal');
   app.modal.show(PasskeyAliasSetModal, { id });
 }
 

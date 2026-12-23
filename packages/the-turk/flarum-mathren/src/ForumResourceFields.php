@@ -51,6 +51,11 @@ class ForumResourceFields
             $fields[] = $field->get(fn () => $value);
         }
 
+        $fields[] = Schema\Str::make('mathren.katex_css_url')->get(static function (): string {
+            return resolve('filesystem')->disk('flarum-assets')
+                ->url('extensions/the-turk-mathren/katex/katex.min.css');
+        });
+
         return $fields;
     }
 }

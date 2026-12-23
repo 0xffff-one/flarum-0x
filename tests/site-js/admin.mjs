@@ -73,3 +73,11 @@ for (const name of ['mathren', 'diff']) {
     });
   }
 }
+
+const diffSource = readFileSync(new URL('../../packages/the-turk/flarum-diff/js/src/forum/components/DiffDropdown.js', import.meta.url), 'utf8');
+assert.match(diffSource, /import\('\.\/DiffList'\)/);
+assert.match(readFileSync(new URL('../../packages/the-turk/flarum-diff/js/src/forum/components/DiffList.js', import.meta.url), 'utf8'), /import\('\.\/DiffModal'\)/);
+for (const chunk of ['DiffList', 'DiffModal']) {
+  assert.ok(readFileSync(new URL(`../../packages/the-turk/flarum-diff/js/dist/forum/components/${chunk}.js`, import.meta.url), 'utf8').length > 0);
+}
+console.log('Diff history list and modal are emitted as lazy chunks');

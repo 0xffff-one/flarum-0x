@@ -25,6 +25,7 @@ const security = 'forum/components/UserSecurityPage';
 const bindings = [];
 let onSecurity;
 const reg = {
+  _webpack_runtimes: {},
   add() {},
   get(scope, name) {
     assert.notEqual(name, security, 'security page resolved during cold boot');
@@ -41,10 +42,23 @@ const reg = {
 };
 const forum = new URL('../../packages/hikarilan/flarum-passkey-login/js/dist/forum.js', import.meta.url);
 const flarum = {reg};
-vm.runInNewContext(readFileSync(forum, 'utf8'), {flarum, window: {flarum}, module: {exports: {}}});
+vm.runInNewContext(readFileSync(forum, 'utf8'), {
+  flarum,
+  window: {flarum},
+  document: {currentScript: {tagName: 'SCRIPT', src: 'https://example.test/assets/forum.js'}, getElementsByTagName: () => []},
+  self: {},
+  module: {exports: {}},
+});
 assert.deepEqual(bindings, ['items']);
 class SecurityPage {}
 onSecurity(SecurityPage);
 onSecurity(SecurityPage);
 assert.deepEqual(bindings, ['items', 'settingsItems']);
 console.log('Passkey forum defers security settings and mounts only once');
+const forumSource = readFileSync(new URL('../../packages/hikarilan/flarum-passkey-login/js/src/forum/extenders/add_passkey_settings.tsx', import.meta.url), 'utf8');
+assert.match(forumSource, /import\('\.\.\/components\/PasskeySettings'\)/);
+const passkeyHook = readFileSync(new URL('../../packages/hikarilan/flarum-passkey-login/js/src/forum/hooks/passkey.ts', import.meta.url), 'utf8');
+assert.match(passkeyHook, /import\('\.\.\/components\/PasskeyAliasSetModal'\)/);
+assert.ok(readFileSync(new URL('../../packages/hikarilan/flarum-passkey-login/js/dist/forum/components/PasskeySettings.js', import.meta.url), 'utf8').length > 0);
+assert.ok(readFileSync(new URL('../../packages/hikarilan/flarum-passkey-login/js/dist/forum/components/PasskeyAliasSetModal.js', import.meta.url), 'utf8').length > 0);
+console.log('Passkey security UI and alias modal are emitted as lazy chunks');

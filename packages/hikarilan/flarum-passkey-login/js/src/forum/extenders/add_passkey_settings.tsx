@@ -3,7 +3,6 @@ import { extend } from 'flarum/common/extend';
 import type UserSecurityPage from 'flarum/forum/components/UserSecurityPage';
 import ItemList from 'flarum/common/utils/ItemList';
 import Mithril from 'mithril';
-import PasskeySettings from '../components/PasskeySettings';
 
 type Page = typeof UserSecurityPage;
 const mounted = new WeakSet<Page>();
@@ -16,8 +15,25 @@ function mount(PageClass: Page) {
       return;
     }
 
-    items.add('passkeys', <PasskeySettings />, 5);
+    items.add('passkeys', <PasskeySettingsLoader />, 5);
   });
+}
+
+class PasskeySettingsLoader {
+  private component: any = null;
+  private loading = false;
+
+  view() {
+    if (!this.component && !this.loading) {
+      this.loading = true;
+      import('../components/PasskeySettings').then(({ default: component }) => {
+        this.component = component;
+        this.loading = false;
+        m.redraw();
+      });
+    }
+    return this.component ? this.component.component() : null;
+  }
 }
 
 export default function addPasskeySettings() {
