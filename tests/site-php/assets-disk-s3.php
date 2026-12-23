@@ -7,6 +7,8 @@ require '/var/www/flarum/vendor/autoload.php';
 use Flarum\Formatter\XsltPolyfill;
 use Flarum\Foundation\Config;
 use Flarum\Settings\SettingsRepositoryInterface;
+use Flarum\Frontend\Compiler\VersionerInterface;
+use Flarum0x\Asset\BufferedVersioner;
 use Flarum0x\Asset\ConfigureHighlightJs;
 use Flarum0x\Extend\DiskS3\DiskS3Driver;
 use Illuminate\Container\Container;
@@ -196,4 +198,26 @@ expectTrue(
 $s3Client = DiskS3Driver::createS3Client($baseS3Config + ['disk_urls' => ['flarum-assets' => 'https://forum.example.com/assets']]);
 expectTrue($s3Client instanceof \Aws\S3\S3Client, 'Expected DiskS3Driver::createS3Client() to return Aws\S3\S3Client');
 
-echo "assets-disk-s3 unit tests passed (20/20)\n";
+// 7. Verify BufferedVersioner implements VersionerInterface (including allRevisions),
+// holds writes in memory without mutating inner on discard, and flushes atomically on commitToInner().
+$innerVersioner = new class implements VersionerInterface {
+    public array $stored = ['forum.js' => 'old111'];
+    public int $flushes = 0;
+    public function putRevision(string $file, ?string $revision): void {
+        if ($revision === null) { unset($this->stored[$file]); } else { $this->stored[$file] = $revision; }
+    }
+    public function deferWrites(): void {}
+    public function flushWrites(): void { $this->flushes++; }
+    public function getRevision(string $file): ?string { return $this->stored[$file] ?? null; }
+    public function allRevisions(): array { return $this->stored; }
+};
+$buffered = new BufferedVersioner($innerVersioner);
+$buffered->putRevision('forum.js', 'new222');
+$buffered->putRevision('admin.css', 'css333');
+expectTrue($buffered->getRevision('forum.js') === 'new222', 'Expected buffered getRevision to reflect pending write');
+expectTrue($buffered->allRevisions() === ['forum.js' => 'new222', 'admin.css' => 'css333'], 'Expected buffered allRevisions to merge pending writes');
+expectTrue($innerVersioner->stored === ['forum.js' => 'old111'] && $innerVersioner->flushes === 0, 'Expected inner versioner to stay untouched before commitToInner');
+$buffered->commitToInner();
+expectTrue($innerVersioner->stored === ['forum.js' => 'new222', 'admin.css' => 'css333'] && $innerVersioner->flushes === 1, 'Expected commitToInner to flush buffered writes to inner versioner');
+
+echo "assets-disk-s3 unit tests passed (24/24)\n";

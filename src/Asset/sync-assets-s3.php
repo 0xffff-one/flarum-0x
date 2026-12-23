@@ -9,6 +9,7 @@ use Flarum\Frontend\AssetManager;
 use Flarum\Frontend\Compiler\VersionerInterface;
 use Flarum\Locale\LocaleManager;
 use Flarum\Settings\SettingsRepositoryInterface;
+use Flarum0x\Asset\BufferedVersioner;
 use Flarum0x\Extend\DiskS3\DiskS3Driver;
 use Illuminate\Contracts\Filesystem\Factory;
 use Illuminate\Filesystem\FilesystemManager;
@@ -64,57 +65,7 @@ $filesystem->set('flarum-assets', $stageDisk);
 // Buffer all revision writes in memory so a failed compile, S3 listing, or upload
 // can never flush partial revisions to MySQL during PHP shutdown (__destruct).
 $realVersioner = $container->make(VersionerInterface::class);
-$bufferedVersioner = new class($realVersioner) implements VersionerInterface {
-    /** @var array<string, ?string> */
-    private array $pending = [];
-
-    public function __construct(private VersionerInterface $inner) {}
-
-    public function putRevision(string $file, ?string $revision): void
-    {
-        $this->pending[$file] = $revision;
-    }
-
-    public function getRevision(string $file): ?string
-    {
-        return array_key_exists($file, $this->pending)
-            ? $this->pending[$file]
-            : $this->inner->getRevision($file);
-    }
-
-    public function getRevisions(): array
-    {
-        $revisions = $this->inner->getRevisions();
-        foreach ($this->pending as $file => $rev) {
-            if ($rev === null) {
-                unset($revisions[$file]);
-            } else {
-                $revisions[$file] = $rev;
-            }
-        }
-        return $revisions;
-    }
-
-    public function deferWrites(): void {}
-
-    public function flushWrites(): void {}
-
-    public function commitToInner(): void
-    {
-        if ($this->pending === []) {
-            return;
-        }
-        $this->inner->deferWrites();
-        try {
-            foreach ($this->pending as $file => $revision) {
-                $this->inner->putRevision($file, $revision);
-            }
-        } finally {
-            $this->inner->flushWrites();
-        }
-        $this->pending = [];
-    }
-};
+$bufferedVersioner = new BufferedVersioner($realVersioner);
 $container->instance(VersionerInterface::class, $bufferedVersioner);
 
 // 1. Publish core & extension static assets to local staging dir (zero S3 RTTs).
