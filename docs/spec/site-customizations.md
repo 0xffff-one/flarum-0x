@@ -1,6 +1,6 @@
 # 0xFFFF 站点定制 · Flarum 2.1.0
 
-- Status: Current（2.0.2 生产基线）
+- Status: Current（2.1.0 生产基线）
 - Date: 2026-12-21
 - Source: `1396439` · [2.0.2 迁移记录（已验收）](changes/flarum-2-site.md) · [补丁清单](../../patches/manifest.json)
 
@@ -8,7 +8,7 @@
 
 本文件是站点定制 **5 组分类前缀的唯一真源**（由下方 H2 章节括号声明，并由 `node docs/spec/check.mjs` 强制校验；未来 `docs/spec/changes/` 增量提案与 `patches/manifest.json` 只能引用已声明前缀）：
 
-| 载体层 | 目录 / 位置 | 2.0.2 现状 |
+| 载体层 | 目录 / 位置 | 2.1.0 现状 |
 |---|---|---|
 | **L1 · 配置与官方 Extender** | `extend.php`、`resources/` | 磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、slug / 限流、LESS / `customHead` / Apple Web Clip 与状态栏顶条 |
 | **L2 · 站点代码与自有迁移** | `src/{Asset,Core,Extend,Feature,Security}/`、`migrations/{pre-core,post}/` | 由根 `extend.php` 无条件加载（全扩展之后启动、后台不可误关），承接 `DiskS3Driver`、`ImageSize`、`ConfigureHighlightJs`、头像拦截、Upload、审批幂等、Pusher 与订阅通知、历史 XML 无损修复；站点迁移由独立执行器与 `site_migrations` 表管理 |
@@ -27,7 +27,7 @@
 - **ASSET-03** `[载体：L2 站点代码（后续向部署反代层收敛）]` 明确四项运行配置键契约：`fetch_image_size_allow_list`（仅 `http`/`https` 且 host 严格命中时入队探测）、`img_proxy_base`（非空启用签名代理，为空透传原 URL 且跳过 `UrlBuilder::signed` 签名器初始化）与签名凭据 `img_proxy_key` / `img_proxy_salt`。格式化器保留原 URL 写入 `origsrc` 并按 `Width(800)` / `Quality(90)` / `FIT` 签发代理 URL（`png`/`jpg` 输出 `jpg`，其余保持原扩展）；尺寸缓存键为 `img-size_<sha256(url)>`，失败标记缓存 8 小时（`28800s`）且不参与计算，尺寸不可用则省略。
 - **ASSET-04** `[载体：上游默认 + L1/L2 核验]` 保留头像显示与取色的匿名跨域一致性；原生满足时不补丁核心，避免重复参数或破坏签名。
 - **ASSET-05** `[载体：部署与构建层 + PHP 按需编译]` 生产镜像不安装 Node 也不在容器内跑 Webpack，直接消费锁定提交的 `js/dist/` 产物。明确区分 `php flarum assets:publish`（复制字体、XSLT polyfill 与扩展静态目录）、定向资产重编译（`/start-app.sh recompile-assets`，不调用会触发 Redis `FLUSHDB` 的 `php flarum cache:clear`）与运行期 PHP 按需编译；当 `flarum-assets` 配置为 `disk_s3` 时，`/start-app.sh publish-assets` 走 `src/Asset/sync-assets-s3.php`：先在本地临时目录完成发布与重编译（延迟提交 `asset_revisions`），再以单次分页 `ListObjectsV2` 比对远端 `ETag`/大小，通过 `Aws\CommandPool` 并发仅上传增量文件（显式带 `DiskS3Driver` 扩展名优先 MIME），全部上传成功后才原子提交 DB revision；发布后通过内网首屏预热核实静态资产 200 可读。
-- **ASSET-06** `[载体：L1/L2 前端扩展层]` 通过 Flarum 2 `flarum.reg` 机制加载扩展与尾部脚本，无旧 Blade 定时补丁；所有挂载 Flarum 2 懒加载核心组件（如 `UserSecurityPage`、`LogInModal`、`DiscussionComposer`）的扩展必须通过 `flarum.reg.onLoad` 延迟挂载并防重复绑定，禁止冷启动同步访问未加载模块的 `prototype`。
+- **ASSET-06** `[载体：L1/L2 前端扩展层]` 通过 Flarum 2 `flarum.reg` 机制加载扩展与尾部脚本，无旧 Blade 定时补丁；所有挂载 Flarum 2 懒加载核心组件（如 `UserSecurityPage`、`LogInModal`、`DiscussionComposer`）的扩展必须通过 `flarum.reg.onLoad` 延迟挂载并防重复绑定，禁止冷启动同步访问未加载模块的 `prototype`。L4 扩展可用动态 `import()` 将按交互触发的重组件分离至 `js/dist/forum/` chunk；样式可按实际渲染节点注入，但其公开 URL 必须经 `flarum-assets` 磁盘解析并避免重复插入。
 
 ## 2. 社区内容与扩展功能 (FEATURE)
 
@@ -36,9 +36,9 @@
 - **FEATURE-01** `[载体：L1 扩展层]` 根 `extend.php` 保留空 slug 监听（兼容旧链接与中日韩标题）与发帖防重复限流：仅比较作者十分钟内最后一条评论（跳过事件帖），读取已反解析内容不重复 unparse，并尊重 `postWithoutThrottle`。
 - **FEATURE-02** `[载体：L1/L2 前端扩展层]` 加载 `resources/less/{post-table,custom}.less`、可信 `customHead` 与 `resources/js/forum.js`（经 `JsCompiler` 管线与 `flarum.reg.onLoad` 绑定 Fancybox 文档委托，仅包装 HTTP(S) 图片并跳过表情、头像与 IP 区；外站 Fancybox CDN 不可达时退回直接打开原图）。`resources/extend.php` 注入 Apple Web Clip meta/icon 标签、`viewport-fit=cover` 与 `<div class="OxStatusBarCap" aria-hidden="true"></div>`，配合 `custom.less` 在移动端 standalone 模式下以 `12px` 不透明顶条（`z-index: 1002`、`var(--header-bg)`）与 `env(safe-area-inset-bottom, 0px)` 防止状态栏滚动穿透并跟随明暗模式；同时修复注册/登录弹窗 OAuth `.LogInButtons` 排版。
 - **FEATURE-03** `[载体：L2 站点代码]` 通过 `UploadServiceProvider` 保持三项站点行为：S3 上传适配器支持配置 `fof_upload_prefix`、Markdown 图片模板输出空替代文本 `![](URL)`、在任何适配器落盘前按 MIME 类型与 XML 根元素拒绝 SVG（含伪装内容）而不扩大其他文件类型的禁传范围。启动时核验容器及 `Util` 内模板，使用[实际上传链路](../../tests/image/upload.php)验证存储行为。
-- **FEATURE-04** `[载体：L4 托管 Fork]` 托管 Passkey 扩展使用 Flarum 2.x API handlers 与单一 `js/dist/` 产物（`flarum-webpack-config@3.0.0`），保留既有凭据、用户绑定、RP ID、来源约束与单次挑战消费；管理端使用 2.x `registry`，论坛端通过 `flarum.reg.onLoad` 延迟挂载 `UserSecurityPage` 并防重复绑定。`ErrorHandler` 注入 `Psr\Log\LoggerInterface`，捕获 Passkey 路由异常时记录结构化服务端错误日志（`request_id`、`method`、`path`、`route`、`exception`、`code`、`file` basename、`line`、脱敏后 `message`，32+ 位 token/challenge 串替换为 `[REDACTED]`，不记 body / cookie / stacktrace），客户端保持通用 500 JSON 并附带 `X-Request-Id`。
-- **FEATURE-05** `[载体：L4 托管 Fork]` 托管 Diff 扩展使用 Flarum 2.x API handlers、`PostResourceFields` 与单一 `js/dist/` 产物，保留修订、归档及作者关系；列表、序列化与回滚同时检查原帖可见性与操作权限。
-- **FEATURE-06** `[载体：L4 托管 Fork + L2 渲染兼容]` 托管 MathRen 扩展使用 `ForumResourceFields` 与单一 `js/dist/` 产物，保留历史标记和别名不改写正文；渲染前通过 `src/Extend/LegacyXml.php` 对未闭合旧图片与代码块后多余根结束标签做无损只读修复；默认 KaTeX 0.16.9 资产自托管在 `/assets/extensions/the-turk-mathren/katex/`（SRI 校验），外站依赖仅余 `asciimath2tex`（`unpkg`）且不可达时不阻断阅读。
+- **FEATURE-04** `[载体：L4 托管 Fork]` 托管 Passkey 扩展使用 Flarum 2.x API handlers 与 `flarum-webpack-config@3.0.0` 构建产物，保留既有凭据、用户绑定、RP ID、来源约束与单次挑战消费；管理端使用 2.x `registry`，论坛端通过 `flarum.reg.onLoad` 延迟挂载 `UserSecurityPage` 并防重复绑定，安全设置 UI 与别名弹窗按需加载独立 forum chunk。`ErrorHandler` 注入 `Psr\Log\LoggerInterface`，捕获 Passkey 路由异常时记录结构化服务端错误日志（`request_id`、`method`、`path`、`route`、`exception`、`code`、`file` basename、`line`、脱敏后 `message`，32+ 位 token/challenge 串替换为 `[REDACTED]`，不记 body / cookie / stacktrace），客户端保持通用 500 JSON 并附带 `X-Request-Id`。
+- **FEATURE-05** `[载体：L4 托管 Fork]` 托管 Diff 扩展使用 Flarum 2.x API handlers、`PostResourceFields` 与 `flarum-webpack-config@3.0.0` 构建产物，保留修订、归档及作者关系；编辑历史列表与对比弹窗由用户交互触发加载独立 forum chunk；列表、序列化与回滚同时检查原帖可见性与操作权限。
+- **FEATURE-06** `[载体：L4 托管 Fork + L2 渲染兼容]` 托管 MathRen 扩展使用 `ForumResourceFields` 与 `flarum-webpack-config@3.0.0` 构建产物，保留历史标记和别名不改写正文；渲染前通过 `src/Extend/LegacyXml.php` 对未闭合旧图片与代码块后多余根结束标签做无损只读修复；默认 KaTeX 0.16.9 资产自托管，公式节点出现时才插入 CSS，URL 经 `flarum-assets` 磁盘解析且防止重复插入（SRI 校验）；外站依赖仅余 `asciimath2tex`（`unpkg`）且不可达时不阻断阅读。
 - **FEATURE-07** `[载体：上游扩展]` 使用官方 `fof/pwa 2.1.1` 与 `minishlink/web-push 11.0.1`，沿用既有 VAPID 密钥对与订阅记录；endpoint 逐字节区分大小写，仅明确过期的 404/410 精确匹配记录可删除，401/403 及超时保留，禁止批量清订阅。
 
 ## 3. 安全、权限与隐私边界 (SEC)

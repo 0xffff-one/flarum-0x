@@ -19,6 +19,30 @@ import { eachFlarumComposer } from './utils/getFlarumComposers';
 app.initializers.add(
   'the-turk-mathren',
   () => {
+    const cssUrl = app.forum.attribute('mathren.katex_css_url');
+    let cssRequested = false;
+    const loadKatexCss = () => {
+      if (cssRequested || !cssUrl) return;
+      cssRequested = true;
+      if (document.querySelector('link[data-mathren-katex-css]')) return;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = cssUrl;
+      link.dataset.mathrenKatexCss = 'true';
+      document.head.appendChild(link);
+    };
+    const formulaSelector = '.katex, .mathren-block, .mathren-inline';
+    if (document.querySelector(formulaSelector)) {
+      loadKatexCss();
+    } else {
+      const observer = new MutationObserver((records) => {
+        if (records.some((record) => Array.from(record.addedNodes).some((node) => node.nodeType === 1 && (node.matches?.(formulaSelector) || node.querySelector?.(formulaSelector))))) {
+          loadKatexCss();
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
     const replaceDelimiters = (text, reverse = false) => delimiterReplacer(text, delimiterReplacerOptions(reverse));
 
     /**

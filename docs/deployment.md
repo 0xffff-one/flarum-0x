@@ -1,4 +1,4 @@
-# Deployment & Orchestration Guide (Flarum 2.0.2)
+# Deployment & Orchestration Guide (Flarum 2.1.0)
 
 `flarum-0x` publishes a single container image containing PHP 8.5-FPM, Nginx 1.30, and Supervisor. Production orchestration stays in your own deployment repository; this guide documents the container contract for running it with MySQL 8.4 LTS and Redis 7.
 

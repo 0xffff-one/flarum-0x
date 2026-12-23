@@ -1,7 +1,6 @@
 import app from 'flarum/common/app';
 import Component from 'flarum/common/Component';
 import DiffButton from './DiffButton';
-import DiffModal from './DiffModal';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Tooltip from 'flarum/common/components/Tooltip';
 
@@ -52,7 +51,9 @@ export default class DiffList extends Component {
                               $('.' + tooltipClass).remove();
 
                               state.selectedItem = item;
-                              app.modal.show(DiffModal, { listState: state });
+                              import('./DiffModal').then(({ default: DiffModal }) => {
+                                app.modal.show(DiffModal, { listState: state });
+                              });
 
                               if (state.forModal) {
                                 // .DiffList-content container of clicked revision

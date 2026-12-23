@@ -1,6 +1,6 @@
 # PHP-FPM 进程池、OPcache 槽位与 Queue Worker 生命周期显式治理
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Target Spec: [现状](../site-customizations.md)
 

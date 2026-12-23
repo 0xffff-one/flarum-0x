@@ -1,6 +1,6 @@
 # `flarum-sitemaps` 支持 `disk_redis` 驱动以摆脱单机 Sitemap 磁盘依赖
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Target Spec: [现状](../site-customizations.md)
 

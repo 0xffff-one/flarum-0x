@@ -11,15 +11,9 @@ namespace TheTurk\MathRen;
 
 use Flarum\Api\Resource\ForumResource;
 use Flarum\Extend;
-use Flarum\Frontend\Document;
 
 return [
     (new Extend\Frontend('forum'))
-        // Flarum 2 checks even CSS-only Less imports against local import directories.
-        ->content(static function (Document $document): void {
-            $document->css[] = resolve('filesystem')->disk('flarum-assets')
-                ->url('extensions/the-turk-mathren/katex/katex.min.css');
-        })
         ->css(__DIR__.'/less/forum.less')
         ->js(__DIR__.'/js/dist/forum.js'),
 

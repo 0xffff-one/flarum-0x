@@ -14,7 +14,14 @@ assert.equal(integrity(js), 'sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqe
 assert.equal(integrity(css), 'sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV');
 assert.ok(extension.includes(`'the-turk-mathren.cdn_katex', '/assets/${path}katex.min.js'`));
 assert.ok(extension.includes(`'the-turk-mathren.sri_katex', '${integrity(js)}'`));
-assert.ok(extension.includes(`'${path}katex.min.css'`));
+assert.doesNotMatch(extension, /document->css\[\].*katex\.min\.css/s);
+const fields = read('src/ForumResourceFields.php').toString();
+assert.match(fields, /disk\('flarum-assets'\)[\s\S]*url\('extensions\/the-turk-mathren\/katex\/katex\.min\.css'\)/);
+const forum = read('js/src/forum/index.js').toString();
+assert.match(forum, /mathren\.katex_css_url/);
+assert.match(forum, /new MutationObserver/);
+assert.match(forum, /data-mathren-katex-css/);
+assert.match(forum, /\.mathren-block/);
 assert.doesNotMatch(read('less/forum.less').toString(), /https?:[^"']*katex\.min\.css/i);
 
 const fonts = new Set(Array.from(css.toString().matchAll(/url\(([^)]+)\)/g), match => match[1]));

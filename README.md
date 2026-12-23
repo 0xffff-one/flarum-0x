@@ -1,10 +1,10 @@
 # Flarum 0x
 
-Customized [Flarum 2.0.2](https://github.com/flarum/flarum) distribution for the [0xFFFF Community](https://0xffff.one/), built on PHP 8.5, Nginx 1.30, MySQL 8.4 LTS (ngram), and Redis 7.
+Customized [Flarum 2.1.0](https://github.com/flarum/flarum) distribution for the [0xFFFF Community](https://0xffff.one/), built on PHP 8.5, Nginx 1.30, MySQL 8.4 LTS (ngram), and Redis 7.
 
 ## Documentation & Spec Index
 
-- **[docs/README.md](docs/README.md)** — Full documentation map (active 2.0.2 baseline vs. historical 1.8 records)
+- **[docs/README.md](docs/README.md)** — Full documentation map (active 2.1.0 baseline vs. historical 1.8 records)
 - **[docs/spec/site-customizations.md](docs/spec/site-customizations.md)** — Single source of truth for all site customizations (`ASSET` / `FEATURE` / `SEC` / `CORE` / `OPS`)
 - **[AGENTS.md](AGENTS.md)** — Specification workflow, L1–L4 customization ladder, and public-repo guardrails
 - **[patches/README.md](patches/README.md)** — Minimal L3 vendor patch policy, verification, and offline site migrations
@@ -13,13 +13,13 @@ Customized [Flarum 2.0.2](https://github.com/flarum/flarum) distribution for the
 
 ## Architecture & Customization Layers
 
-`flarum-0x` tracks standard upstream `flarum/core` (`2.0.2`) and third-party extensions via exact-pinned `composer.json` + `composer.lock`, organizing all site-specific behavior along a four-layer ladder:
+`flarum-0x` tracks standard upstream `flarum/core` (`2.1.0`) and third-party extensions via exact-pinned `composer.json` + `composer.lock`, organizing all site-specific behavior along a four-layer ladder:
 
 | Layer | Location | Responsibility |
 |---|---|---|
 | **L1 · Declarative Config & Official Extenders** | `extend.php`, `resources/` | Official Flarum extenders, custom Less/JS (`resources/less/`, `resources/js/`), Apple Web Clip / mobile viewport tags, `AccessTokenResource` IP display, Sitemap resource filtering |
-| **L2 · Site Code (Always Loaded)** | `src/{Asset,Feature,Security,Core}/`, `migrations/` | Container overrides, model events, and listeners unconditionally loaded after extensions (S3/R2 Flysystem 3 driver, signed `imgproxy` + image-size probing, SVG upload rejection, OAuth avatar blocking, self-hosted `hljs-loader` / `twemoji` CDN overrides, legacy XML repair, concurrency-safe post numbering & approval counters) |
-| **L3 · Minimal Vendor Patches** | `patches/` + `patches/manifest.json` | Strictly bounded patches where no official hook exists (currently only 2 `retained` `CORE-02` patches; enforced by `node docs/spec/check.mjs`) |
+| **L2 · Site Code (Always Loaded)** | `src/{Asset,Feature,Security,Core}/`, `migrations/` | Container overrides, model events, and listeners unconditionally loaded after extensions (S3/R2 Flysystem 3 driver with concurrent local-staged asset sync, Redis Flysystem 3 driver for sitemaps, signed `imgproxy` + image-size probing, SVG upload rejection, OAuth avatar blocking, self-hosted `hljs-loader` / `twemoji` CDN overrides, legacy XML repair, concurrency-safe post numbering & approval counters) |
+| **L3 · Minimal Vendor Patches** | `patches/` + `patches/manifest.json` | Strictly bounded patches where no official hook exists (currently 3 `retained` patches (`CORE-02` posting/tags + `ASSET-05` XSLT polyfill static asset); enforced by `node docs/spec/check.mjs`) |
 | **L4 · Managed Third-Party Forks** | `packages/<vendor>/*` | Upstream-unmaintained extensions updated to Flarum 2.x (`hikarilan/flarum-passkey-login`, `the-turk/flarum-diff`, `the-turk/flarum-mathren`), each with an `UPSTREAM.md` provenance and exit record and pre-built `js/dist/` assets |
 | **Container & Runtime Layer** | `Dockerfile`, `build/` | Single-image PHP 8.5-FPM + Nginx 1.30 + Supervisor runtime, `OPS-05` compiled `tmpfs` config mode, optional queue (`START_QUEUE=true`) and scheduler (`START_SCHEDULER=true`), non-privileged `www-data` execution |
 

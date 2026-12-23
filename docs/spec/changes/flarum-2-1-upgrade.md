@@ -1,6 +1,6 @@
 # Flarum 2.0.2 → 2.1.0 安全升级与基线对齐
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Target Spec: [现状](../site-customizations.md)
 
