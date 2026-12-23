@@ -522,6 +522,7 @@ echo "OPS-02: container nginx X-Accel-Buffering propagation verified via /api/st
 
 # ASSET-02: flarum-assets disk_s3 URL prefix and Flysystem site-asset publisher verified.
 docker exec -i -u www-data "$name" php < tests/site-php/assets-disk-s3.php
+docker exec -i -u www-data "$name" php < tests/site-php/assets-sync-coordinator.php
 
 # OPS-02: explicit PHP-FPM pool bounds, OPcache file cap, and queue worker lifecycle flags.
 fpm_cfg=$(docker exec "$name" php-fpm -tt 2>&1)

@@ -9,6 +9,7 @@ use Flarum\Foundation\Config;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Frontend\Compiler\VersionerInterface;
 use Flarum0x\Asset\BufferedVersioner;
+use Flarum0x\Asset\AssetUploadPhases;
 use Flarum0x\Asset\ConfigureHighlightJs;
 use Flarum0x\Extend\DiskS3\DiskS3Driver;
 use Illuminate\Container\Container;
@@ -220,4 +221,10 @@ expectTrue($innerVersioner->stored === ['forum.js' => 'old111'] && $innerVersion
 $buffered->commitToInner();
 expectTrue($innerVersioner->stored === ['forum.js' => 'new222', 'admin.css' => 'css333'] && $innerVersioner->flushes === 1, 'Expected commitToInner to flush buffered writes to inner versioner');
 
-echo "assets-disk-s3 unit tests passed (24/24)\n";
+[$phaseOne, $phaseTwo] = AssetUploadPhases::split([
+    'assets/js/abc123.js', 'extensions/sample/style.css', 'forum.js', 'admin.css',
+    'common.js', 'forum-en.js', 'admin-en.css', 'common-zh-Hans.js', 'forum.js.map',
+]);
+expectTrue($phaseOne === ['assets/js/abc123.js', 'extensions/sample/style.css', 'forum.js.map'], 'Expected chunks, static files, and maps in phase 1');
+expectTrue($phaseTwo === ['forum.js', 'admin.css', 'common.js', 'forum-en.js', 'admin-en.css', 'common-zh-Hans.js'], 'Expected root and locale entry bundles in phase 2');
+echo "assets-disk-s3 unit tests passed (26/26)\n";
