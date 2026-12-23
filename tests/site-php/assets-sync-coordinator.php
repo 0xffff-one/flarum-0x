@@ -186,6 +186,21 @@ try {
     checkSync($lockAfterDone->get() === true, 'converged SyncS3AssetsJob must release native locks');
     $lockAfterDone->release();
 
+    // 7b. Incomplete native lock ownership must defer publication without invoking runner or leaking partial locks
+    $heldByHttp = $arrayCache->getStore()->lock('flarum.assets.recompile.admin', 60);
+    checkSync($heldByHttp->get() === true, 'test should acquire admin native lock to simulate HTTP recompile');
+    $runnerInvoked = false;
+    $jobDeferred = new SyncS3AssetsJob();
+    $jobDeferred->handle($coordinator, $asyncQueue, $arrayCache, static function () use (&$runnerInvoked): int {
+        $runnerInvoked = true;
+        return 0;
+    });
+    checkSync($runnerInvoked === false, 'incomplete native lock set must defer publication without running subprocess');
+    $forumFree = $arrayCache->getStore()->lock('flarum.assets.recompile.forum', 60);
+    checkSync($forumFree->get() === true, 'partial locks acquired before deferral must be released');
+    $forumFree->release();
+    $heldByHttp->release();
+
     // 8. Live two-connection MySQL 8.4 GET_LOCK mutual exclusion
     $lockName = 'flarum_0x_assets_publish';
     $acquired = (int) $db->selectOne('SELECT GET_LOCK(?, 0) AS acquired', [$lockName], false)->acquired;
