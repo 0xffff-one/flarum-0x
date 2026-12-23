@@ -201,6 +201,23 @@ try {
     $forumFree->release();
     $heldByHttp->release();
 
+    // 7c. Transient failure releases refreshed locks so retry with original serialized payload succeeds immediately
+    $coordinator->requestSync();
+    $origOwners = AssetSyncCoordinator::acquireNativeHttpSuppressionLocks($arrayCache, 120);
+    $jobFail = new SyncS3AssetsJob($origOwners);
+    try {
+        $jobFail->handle($coordinator, $asyncQueue, $arrayCache, static fn (): int => 2);
+        checkSync(false, 'transient subprocess failure should throw');
+    } catch (RuntimeException) {
+    }
+    $retryRan = false;
+    $jobRetry = new SyncS3AssetsJob($origOwners);
+    $jobRetry->handle($coordinator, $asyncQueue, $arrayCache, static function () use (&$retryRan): int {
+        $retryRan = true;
+        return 0;
+    });
+    checkSync($retryRan === true, 'retry with original payload must acquire fresh locks and succeed after transient failure');
+
     // 8. Live two-connection MySQL 8.4 GET_LOCK mutual exclusion
     $lockName = 'flarum_0x_assets_publish';
     $acquired = (int) $db->selectOne('SELECT GET_LOCK(?, 0) AS acquired', [$lockName], false)->acquired;

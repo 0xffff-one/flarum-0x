@@ -39,6 +39,8 @@ final class SyncS3AssetsJob extends AbstractJob
         try {
             $result = $coordinator->runSync($runner, timeoutSeconds: self::SUBPROCESS_TIMEOUT_SECONDS, maxPasses: 1);
             if ($result['status'] === 'contended') {
+                AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($cache, $this->lockOwners);
+                $this->lockOwners = [];
                 $this->release(5);
                 return;
             }
@@ -47,10 +49,10 @@ final class SyncS3AssetsJob extends AbstractJob
                 return;
             }
             AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($cache, $this->lockOwners);
+            $this->lockOwners = [];
         } catch (Throwable $e) {
-            if ($this->attempts() >= $this->tries) {
-                AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($cache, $this->lockOwners);
-            }
+            AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($cache, $this->lockOwners);
+            $this->lockOwners = [];
             throw $e;
         }
     }
