@@ -10,6 +10,7 @@ use Flarum\Frontend\Compiler\VersionerInterface;
 use Flarum\Locale\LocaleManager;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum0x\Asset\BufferedVersioner;
+use Flarum0x\Asset\AssetUploadPhases;
 use Flarum0x\Extend\DiskS3\DiskS3Driver;
 use Illuminate\Contracts\Filesystem\Factory;
 use Illuminate\Filesystem\FilesystemManager;
@@ -26,6 +27,28 @@ if (!is_array($s3) || empty($s3['bucket'])) {
     exit(1);
 }
 
+$lockTimeout = 0;
+$noDbLock = false;
+foreach (array_slice($argv, 1) as $arg) {
+    if (preg_match('/^--lock-timeout=(\d+)$/', $arg, $match)) $lockTimeout = (int) $match[1];
+    elseif ($arg === '--no-db-lock') $noDbLock = true;
+    else { fwrite(STDERR, "Unknown argument: {$arg}\n"); exit(2); }
+}
+$db = $container->make('db')->connection();
+$lockHeld = false;
+if (!$noDbLock) {
+    if ($db->getDriverName() !== 'mysql') { fwrite(STDERR, "S3 asset sync requires MySQL named locks\n"); exit(1); }
+    $lockHeld = (int) $db->selectOne('SELECT GET_LOCK(?, ?) AS acquired', ['flarum_0x_assets_publish', $lockTimeout], false)->acquired === 1;
+    if (!$lockHeld) { fwrite(STDERR, "S3 asset publish lock is busy\n"); exit(75); }
+}
+register_shutdown_function(static function () use ($db, &$lockHeld): void {
+    if ($lockHeld) {
+        try { $db->selectOne('SELECT RELEASE_LOCK(?)', ['flarum_0x_assets_publish'], false); } catch (Throwable) {}
+        $lockHeld = false;
+    }
+});
+
+try {
 $stageDir = sys_get_temp_dir() . '/flarum-assets-stage-' . getmypid();
 if (!mkdir($stageDir, 0755, true) && !is_dir($stageDir)) {
     fwrite(STDERR, "Failed to create staging directory: {$stageDir}\n");
@@ -201,7 +224,7 @@ $forceUpload = getenv('FLARUM_S3_SYNC_FORCE') === '1'
 $mimeDetector = DiskS3Driver::createMimeTypeDetector();
 $concurrency = max(1, (int) (getenv('FLARUM_S3_SYNC_CONCURRENCY') ?: 8));
 
-$commands = [];
+$phaseCommands = [1 => [], 2 => []];
 $total = 0;
 $skipped = 0;
 $it = new RecursiveIteratorIterator(
@@ -229,13 +252,15 @@ foreach ($it as $fileInfo) {
         'SourceFile' => $abs,
         'ContentType' => $ct,
     ]);
-    $commands[] = $client->getCommand('PutObject', $params);
+    $phase = AssetUploadPhases::isEntryBundle($rel) ? 2 : 1;
+    $phaseCommands[$phase][] = $client->getCommand('PutObject', $params);
 }
 
-$uploaded = count($commands);
-if ($uploaded > 0) {
+$uploaded = count($phaseCommands[1]) + count($phaseCommands[2]);
+foreach ([1, 2] as $phase) {
+    if ($phaseCommands[$phase] === []) continue;
     $errors = [];
-    $pool = new CommandPool($client, $commands, [
+    $pool = new CommandPool($client, $phaseCommands[$phase], [
         'concurrency' => $concurrency,
         'rejected' => static function ($reason) use (&$errors): void {
             $errors[] = $reason instanceof Throwable ? $reason->getMessage() : (string) $reason;
@@ -244,7 +269,15 @@ if ($uploaded > 0) {
     $pool->promise()->wait();
 
     if ($errors !== []) {
-        fwrite(STDERR, 'S3 asset sync failed (' . count($errors) . " errors): {$errors[0]}\n");
+        fwrite(STDERR, 'S3 asset sync phase ' . $phase . ' failed (' . count($errors) . " errors): {$errors[0]}\n");
+        exit(1);
+    }
+}
+
+if ($lockHeld) {
+    $owner = $db->selectOne('SELECT IS_USED_LOCK(?) AS owner, CONNECTION_ID() AS connection_id', ['flarum_0x_assets_publish'], false);
+    if ((int) $owner->owner !== (int) $owner->connection_id) {
+        fwrite(STDERR, "S3 asset publish lock ownership was lost before revision commit\n");
         exit(1);
     }
 }
@@ -257,3 +290,9 @@ foreach ($recompiledFrontends as $name) {
 }
 
 echo "Synced flarum-assets to disk_s3: total={$total} uploaded={$uploaded} skipped={$skipped} concurrency={$concurrency}\n";
+} finally {
+    if ($lockHeld) {
+        $db->selectOne('SELECT RELEASE_LOCK(?)', ['flarum_0x_assets_publish'], false);
+        $lockHeld = false;
+    }
+}
