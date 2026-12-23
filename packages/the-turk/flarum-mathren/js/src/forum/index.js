@@ -19,29 +19,39 @@ import { eachFlarumComposer } from './utils/getFlarumComposers';
 app.initializers.add(
   'the-turk-mathren',
   () => {
-    const cssUrl = app.forum.attribute('mathren.katex_css_url');
     let cssRequested = false;
     const loadKatexCss = () => {
-      if (cssRequested || !cssUrl) return;
+      if (cssRequested) return true;
+      const cssUrl = app.forum?.attribute('mathren.katex_css_url');
+      if (!cssUrl) return false;
       cssRequested = true;
-      if (document.querySelector('link[data-mathren-katex-css]')) return;
+      if (document.querySelector('link[data-mathren-katex-css]')) return true;
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = cssUrl;
       link.dataset.mathrenKatexCss = 'true';
       document.head.appendChild(link);
+      return true;
     };
     const formulaSelector = '.katex, .mathren-block, .mathren-inline';
-    if (document.querySelector(formulaSelector)) {
-      loadKatexCss();
-    } else {
+    if (!document.querySelector(formulaSelector) || !loadKatexCss()) {
       const observer = new MutationObserver((records) => {
-        if (records.some((record) => Array.from(record.addedNodes).some((node) => node.nodeType === 1 && (node.matches?.(formulaSelector) || node.querySelector?.(formulaSelector))))) {
-          loadKatexCss();
-          observer.disconnect();
+        if (
+          document.querySelector(formulaSelector) ||
+          records.some((record) =>
+            Array.from(record.addedNodes).some(
+              (node) => node.nodeType === 1 && (node.matches?.(formulaSelector) || node.querySelector?.(formulaSelector))
+            )
+          )
+        ) {
+          if (loadKatexCss()) {
+            observer.disconnect();
+          }
         }
       });
-      observer.observe(document.body, { childList: true, subtree: true });
+      if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
     }
     const replaceDelimiters = (text, reverse = false) => delimiterReplacer(text, delimiterReplacerOptions(reverse));
 
