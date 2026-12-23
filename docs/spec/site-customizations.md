@@ -1,6 +1,6 @@
 # 0xFFFF 站点定制 · Flarum 2.1.0
 
-- Status: Current（2.0.2 生产基线）
+- Status: Current（2.1.0 生产基线）
 - Date: 2026-12-21
 - Source: `1396439` · [2.0.2 迁移记录（已验收）](changes/flarum-2-site.md) · [补丁清单](../../patches/manifest.json)
 
@@ -8,7 +8,7 @@
 
 本文件是站点定制 **5 组分类前缀的唯一真源**（由下方 H2 章节括号声明，并由 `node docs/spec/check.mjs` 强制校验；未来 `docs/spec/changes/` 增量提案与 `patches/manifest.json` 只能引用已声明前缀）：
 
-| 载体层 | 目录 / 位置 | 2.0.2 现状 |
+| 载体层 | 目录 / 位置 | 2.1.0 现状 |
 |---|---|---|
 | **L1 · 配置与官方 Extender** | `extend.php`、`resources/` | 磁盘与 CDN URL、Flysystem 公开权限、Redis、Sitemap 排除、slug / 限流、LESS / `customHead` / Apple Web Clip 与状态栏顶条 |
 | **L2 · 站点代码与自有迁移** | `src/{Asset,Core,Extend,Feature,Security}/`、`migrations/{pre-core,post}/` | 由根 `extend.php` 无条件加载（全扩展之后启动、后台不可误关），承接 `DiskS3Driver`、`ImageSize`、`ConfigureHighlightJs`、头像拦截、Upload、审批幂等、Pusher 与订阅通知、历史 XML 无损修复；站点迁移由独立执行器与 `site_migrations` 表管理 |

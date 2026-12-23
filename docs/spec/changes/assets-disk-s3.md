@@ -1,6 +1,6 @@
 # `flarum-assets` 支持 `disk_s3` 与按磁盘覆写公开 URL
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Target Spec: [现状](../site-customizations.md)
 
