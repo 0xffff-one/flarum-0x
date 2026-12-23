@@ -146,7 +146,9 @@ try {
     // Release with stale owner must NOT release a lock owned by a newer owner
     AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($arrayCache, ['flarum.assets.recompile.forum' => 'stale-owner']);
     checkSync($arrayCache->getStore()->lock('flarum.assets.recompile.forum', 60)->get() === false, 'stale owner must not release active lock');
-    AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($arrayCache, $owners);
+    $refreshedOwners = AssetSyncCoordinator::refreshNativeHttpSuppressionLocks($arrayCache, $owners, AssetSyncCoordinator::NATIVE_LOCK_TTL_SECONDS);
+    checkSync(count($refreshedOwners) === 3 && AssetSyncCoordinator::NATIVE_LOCK_TTL_SECONDS === 120, 'refreshNativeHttpSuppressionLocks must renew all 3 locks with 120s TTL');
+    AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($arrayCache, $refreshedOwners);
     $reacquired = $arrayCache->getStore()->lock('flarum.assets.recompile.forum', 60);
     checkSync($reacquired->get() === true, 'matching owner must release lock cleanly');
     $reacquired->release();

@@ -31,7 +31,13 @@ final class CompensateAssetSyncCommand extends AbstractCommand
     {
         if (AssetSyncCoordinator::isAsyncEnabled($this->config, $this->queue, $this->cache)
             && $this->coordinator->hasPendingSync()) {
-            $this->queue->push(new SyncS3AssetsJob());
+            $lockOwners = AssetSyncCoordinator::acquireNativeHttpSuppressionLocks($this->cache);
+            try {
+                $this->queue->push(new SyncS3AssetsJob($lockOwners));
+            } catch (\Throwable $e) {
+                AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($this->cache, $lockOwners);
+                throw $e;
+            }
         }
 
         return self::SUCCESS;

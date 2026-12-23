@@ -23,7 +23,7 @@ final class AssetSyncCoordinator
         'flarum.assets.recompile.forum',
         'flarum.assets.recompile.common',
     ];
-    public const NATIVE_LOCK_TTL_SECONDS = 60;
+    public const NATIVE_LOCK_TTL_SECONDS = 120;
     private const REQUESTED = 'flarum_0x.assets.requested_generation';
     private const PUBLISHED = 'flarum_0x.assets.published_generation';
 
@@ -66,6 +66,37 @@ final class AssetSyncCoordinator
         }
 
         return $owners;
+    }
+
+    /**
+     * Refresh or reacquire native HTTP suppression locks so active background
+     * publication stays guarded across queue wait, retries, and follow-up passes.
+     *
+     * @param array<string, string> $lockOwners
+     * @return array<string, string>
+     */
+    public static function refreshNativeHttpSuppressionLocks(CacheRepository $cache, array $lockOwners, int $ttlSeconds = self::NATIVE_LOCK_TTL_SECONDS): array
+    {
+        $store = $cache->getStore();
+        if (!$store instanceof LockProvider) {
+            return [];
+        }
+
+        $refreshed = [];
+        foreach (self::NATIVE_REBUILD_LOCKS as $key) {
+            if (isset($lockOwners[$key])) {
+                try {
+                    $store->restoreLock($key, (string) $lockOwners[$key])->release();
+                } catch (Throwable) {
+                }
+            }
+            $lock = $store->lock($key, $ttlSeconds);
+            if ($lock->get()) {
+                $refreshed[$key] = $lock->owner();
+            }
+        }
+
+        return $refreshed;
     }
 
     /** @param array<string, string> $lockOwners */

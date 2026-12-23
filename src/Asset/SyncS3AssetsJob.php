@@ -25,6 +25,8 @@ final class SyncS3AssetsJob extends AbstractJob
 
     public function handle(AssetSyncCoordinator $coordinator, Queue $queue, CacheRepository $cache, ?callable $runner = null): void
     {
+        $this->lockOwners = AssetSyncCoordinator::refreshNativeHttpSuppressionLocks($cache, $this->lockOwners);
+
         try {
             $result = $coordinator->runSync($runner, timeoutSeconds: self::SUBPROCESS_TIMEOUT_SECONDS, maxPasses: 1);
             if ($result['status'] === 'contended') {
