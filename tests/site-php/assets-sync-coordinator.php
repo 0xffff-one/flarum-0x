@@ -74,7 +74,8 @@ try {
     }
     checkSync((int) $db->table('settings')->where('key', $keys[1])->value('value') === $a, 'failure must preserve published generation');
 
-    $db->table('settings')->where('key', $keys[1])->update(['value' => (string) ($a + 1)]);
+    $latestRequested = (int) $db->table('settings')->where('key', $keys[0])->value('value');
+    $db->table('settings')->where('key', $keys[1])->update(['value' => (string) $latestRequested]);
     $called = false;
     $upToDate = $coordinator->runSync(static function () use (&$called): int {
         $called = true;
