@@ -12,6 +12,7 @@ use Flarum0x\Extend\ImageSize\ConfigureImgs;
 use Flarum0x\Extend\ImageSize\FormatImgs;
 use Flarum0x\Extend\Misc\GenerateCustomSlugWhenSaving;
 use Illuminate\Support\Arr;
+use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Psr\Http\Message\ServerRequestInterface;
 
 $configFile = getenv('FLARUM_CONFIG_MODE') === 'env' ? '/run/flarum/config.php' : __DIR__.'/config.php';
@@ -38,6 +39,9 @@ if (!empty($config['redisConfig'])) {
 
 $backendExtenders = [
     (new Extend\ServiceProvider())->register(Flarum0x\Core\SiteServiceProvider::class),
+    (new Extend\ServiceProvider())->register(Flarum0x\Asset\AssetSyncServiceProvider::class),
+    (new Extend\Console())->command(Flarum0x\Asset\CompensateAssetSyncCommand::class)
+        ->schedule(Flarum0x\Asset\CompensateAssetSyncCommand::class, static function (ScheduledEvent $event): void { $event->everyMinute(); }),
     $filesystem,
     empty($config['redisConfig']) ? null : new FoF\Redis\Extend\Redis($config['redisConfig']),
     (new Extend\ServiceProvider())->register(Flarum0x\Security\AvatarServiceProvider::class),

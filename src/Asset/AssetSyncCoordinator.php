@@ -4,13 +4,26 @@ declare(strict_types=1);
 
 namespace Flarum0x\Asset;
 
+use Flarum\Foundation\Config;
 use Flarum\Foundation\Paths;
+use Flarum\Queue\RoutingQueue;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Queue\SyncQueue;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 final class AssetSyncCoordinator
 {
+    public const NATIVE_REBUILD_LOCKS = [
+        'flarum.assets.recompile.admin',
+        'flarum.assets.recompile.forum',
+        'flarum.assets.recompile.common',
+    ];
+    public const NATIVE_LOCK_TTL_SECONDS = 60;
     private const REQUESTED = 'flarum_0x.assets.requested_generation';
     private const PUBLISHED = 'flarum_0x.assets.published_generation';
 
@@ -22,6 +35,69 @@ final class AssetSyncCoordinator
         ?string $phpBinary = null,
     ) {
         $this->phpBinary = $phpBinary ?? (PHP_SAPI === 'cli' ? PHP_BINARY : 'php');
+    }
+
+    public static function isAsyncEnabled(Config $config, mixed $queueConnection, CacheRepository $cache): bool
+    {
+        $queue = $queueConnection instanceof RoutingQueue ? $queueConnection->getDriver() : $queueConnection;
+
+        return ($config['async_assets'] ?? true) !== false
+            && getenv('FLARUM_ASYNC_ASSETS') !== '0'
+            && ($config['disk_driver']['flarum-assets'] ?? null) === 'disk_s3'
+            && !empty($config['disk_s3_config']['bucket'])
+            && !$queue instanceof SyncQueue
+            && $cache->getStore() instanceof LockProvider;
+    }
+
+    /** @return array<string, string> */
+    public static function acquireNativeHttpSuppressionLocks(CacheRepository $cache, int $ttlSeconds = self::NATIVE_LOCK_TTL_SECONDS): array
+    {
+        $store = $cache->getStore();
+        if (!$store instanceof LockProvider) {
+            return [];
+        }
+
+        $owners = [];
+        foreach (self::NATIVE_REBUILD_LOCKS as $key) {
+            $lock = $store->lock($key, $ttlSeconds);
+            if ($lock->get()) {
+                $owners[$key] = $lock->owner();
+            }
+        }
+
+        return $owners;
+    }
+
+    /** @param array<string, string> $lockOwners */
+    public static function releaseNativeHttpSuppressionLocks(CacheRepository $cache, array $lockOwners): void
+    {
+        $store = $cache->getStore();
+        if (!$store instanceof LockProvider) {
+            return;
+        }
+
+        foreach ($lockOwners as $key => $owner) {
+            try {
+                $store->restoreLock((string) $key, (string) $owner)->release();
+            } catch (Throwable) {
+            }
+        }
+    }
+
+    /** @return array<string, string> */
+    public function triggerAsyncSync(Queue $queue, CacheRepository $cache): array
+    {
+        $this->requestSync();
+        $lockOwners = self::acquireNativeHttpSuppressionLocks($cache);
+
+        try {
+            $queue->push(new SyncS3AssetsJob($lockOwners));
+        } catch (Throwable $e) {
+            self::releaseNativeHttpSuppressionLocks($cache, $lockOwners);
+            throw $e;
+        }
+
+        return $lockOwners;
     }
 
     private function settingsTable(): string

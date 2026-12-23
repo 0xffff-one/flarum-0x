@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Flarum0x\Asset;
 
 use Flarum\Queue\AbstractJob;
-use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Queue\Queue;
+use Throwable;
 
 final class SyncS3AssetsJob extends AbstractJob
 {
@@ -15,15 +17,30 @@ final class SyncS3AssetsJob extends AbstractJob
 
     private const SUBPROCESS_TIMEOUT_SECONDS = 90;
 
-    public function handle(AssetSyncCoordinator $coordinator, Dispatcher $dispatcher): void
+    /** @param array<string, string> $lockOwners */
+    public function __construct(
+        public array $lockOwners = [],
+    ) {
+    }
+
+    public function handle(AssetSyncCoordinator $coordinator, Queue $queue, CacheRepository $cache, ?callable $runner = null): void
     {
-        $result = $coordinator->runSync(timeoutSeconds: self::SUBPROCESS_TIMEOUT_SECONDS, maxPasses: 1);
-        if ($result['status'] === 'contended') {
-            $this->release(5);
-            return;
-        }
-        if ($result['more_pending']) {
-            $dispatcher->dispatch(new self());
+        try {
+            $result = $coordinator->runSync($runner, timeoutSeconds: self::SUBPROCESS_TIMEOUT_SECONDS, maxPasses: 1);
+            if ($result['status'] === 'contended') {
+                $this->release(5);
+                return;
+            }
+            if ($result['more_pending']) {
+                $queue->push(new self($this->lockOwners));
+                return;
+            }
+            AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($cache, $this->lockOwners);
+        } catch (Throwable $e) {
+            if ($this->attempts() >= $this->tries) {
+                AssetSyncCoordinator::releaseNativeHttpSuppressionLocks($cache, $this->lockOwners);
+            }
+            throw $e;
         }
     }
 }
