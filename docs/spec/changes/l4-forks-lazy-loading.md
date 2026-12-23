@@ -1,6 +1,6 @@
 # L4 Fork 按需资源加载
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Target Spec: [站点定制规格](../site-customizations.md)
 

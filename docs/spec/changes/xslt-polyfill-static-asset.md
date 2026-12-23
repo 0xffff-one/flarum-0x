@@ -1,6 +1,6 @@
 # 将 Flarum 2.1 XSLT Polyfill 还原为 `flarum-assets` 静态 `.js` 资产
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Target Spec: [现状](../site-customizations.md)
 
