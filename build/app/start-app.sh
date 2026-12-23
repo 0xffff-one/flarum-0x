@@ -37,7 +37,7 @@ case ${1:-app} in
             php src/Asset/recompile.php
         fi ;;
     recompile-assets) umask 022; exec php src/Asset/recompile.php ;;
-    queue) exec php flarum queue:work --verbose --tries=3 --timeout=90 ;;
+    queue) exec php flarum queue:work --verbose --tries=3 --timeout=90 --memory=128 --max-time=3600 ;;
     scheduler)
         while true; do
             php flarum schedule:run --verbose --no-interaction

@@ -522,3 +522,13 @@ echo "OPS-02: container nginx X-Accel-Buffering propagation verified via /api/st
 
 # ASSET-02: flarum-assets disk_s3 URL prefix and Flysystem site-asset publisher verified.
 docker exec -i -u www-data "$name" php < tests/site-php/assets-disk-s3.php
+
+# OPS-02: explicit PHP-FPM pool bounds, OPcache file cap, and queue worker lifecycle flags.
+fpm_cfg=$(docker exec "$name" php-fpm -tt 2>&1)
+grep -q 'pm.max_children = 8' <<< "$fpm_cfg"
+grep -q 'pm.max_requests = 500' <<< "$fpm_cfg"
+grep -q 'request_terminate_timeout = 60s' <<< "$fpm_cfg"
+grep -q 'process_control_timeout = 10s' <<< "$fpm_cfg"
+docker exec "$name" php -r 'exit((int) ini_get("opcache.max_accelerated_files") >= 20000 ? 0 : 1);'
+grep -q -- '--memory=128 --max-time=3600' build/app/start-app.sh
+echo "OPS-02: PHP-FPM pool bounds, OPcache max_accelerated_files, and queue worker limits verified"
