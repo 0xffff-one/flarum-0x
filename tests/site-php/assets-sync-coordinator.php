@@ -50,6 +50,16 @@ try {
     checkSync($published === $a + 1, 'published generation should advance monotonically to B');
     checkSync($coordinator->hasPendingSync() === false, 'hasPendingSync should be false once converged');
 
+    // Single-pass budget (used by SyncS3AssetsJob) must return more_pending=true when B arrives mid-run
+    $db->table('settings')->where('key', $keys[1])->update(['value' => (string) $a]);
+    $singlePasses = 0;
+    $singleResult = $coordinator->runSync(function () use (&$singlePasses, $coordinator): int {
+        $singlePasses++;
+        $coordinator->requestSync();
+        return 0;
+    }, timeoutSeconds: 90, maxPasses: 1);
+    checkSync($singlePasses === 1 && $singleResult === ['status' => 'synced', 'more_pending' => true], 'single-pass run must stop after 1 pass and report more_pending');
+
     $db->table('settings')->where('key', $keys[1])->update(['value' => (string) $a]);
     $contention = $coordinator->runSync(static fn (): int => 75);
     checkSync(
