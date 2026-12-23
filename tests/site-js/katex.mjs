@@ -22,6 +22,8 @@ assert.match(forum, /mathren\.katex_css_url/);
 assert.match(forum, /new MutationObserver/);
 assert.match(forum, /data-mathren-katex-css/);
 assert.match(forum, /\.mathren-block/);
+assert.doesNotMatch(forum, /const\s+cssUrl\s*=\s*app\.forum\.attribute\(/, 'must not read app.forum.attribute eagerly during initializer before app.forum is hydrated');
+assert.match(forum, /app\.forum\?\.attribute\(['"]mathren\.katex_css_url['"]\)/);
 assert.doesNotMatch(read('less/forum.less').toString(), /https?:[^"']*katex\.min\.css/i);
 
 const fonts = new Set(Array.from(css.toString().matchAll(/url\(([^)]+)\)/g), match => match[1]));
