@@ -8,7 +8,6 @@ use Flarum\Extension\Event\Disabled;
 use Flarum\Extension\Event\Enabled;
 use Flarum\Foundation\AbstractServiceProvider;
 use Flarum\Foundation\Config;
-use Flarum\Foundation\Event\ClearingCache;
 use Flarum\Settings\Event\Saved;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
@@ -37,7 +36,9 @@ final class AssetSyncServiceProvider extends AbstractServiceProvider
             }
         };
 
-        $events->listen([Enabled::class, Disabled::class, ClearingCache::class], $trigger);
+        // ClearingCache is intentionally excluded: CacheClearCommand::clear() runs warmAssets() synchronously after ClearingCache,
+        // so enqueueing a background publisher here would race with its direct remote commits.
+        $events->listen([Enabled::class, Disabled::class], $trigger);
 
         $events->listen(Saved::class, static function () use ($container, $trigger): void {
             try {
