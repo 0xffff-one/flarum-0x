@@ -105,10 +105,6 @@ $staticCopies = [
         'source' => $root . '/resources/assets/hljs-loader/loader.min.js',
         'target' => 'hljs-loader/loader.min.js',
     ],
-    [
-        'source' => $root . '/vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js',
-        'target' => 'xslt-polyfill/xslt-polyfill.min.js',
-    ],
 ];
 foreach ($staticCopies as $item) {
     $bytes = is_file($item['source']) ? file_get_contents($item['source']) : false;
@@ -123,7 +119,6 @@ $required = [
     'extensions/the-turk-mathren/katex/katex.min.js',
     'extensions/the-turk-mathren/katex/katex.min.css',
     'hljs-loader/loader.min.js',
-    'xslt-polyfill/xslt-polyfill.min.js',
 ];
 foreach ($required as $path) {
     if (!$stageDisk->exists($path) || (int) $stageDisk->size($path) <= 0) {
@@ -135,6 +130,8 @@ foreach ($required as $path) {
 // 3. Recompile all frontend assets locally with revisions buffered in memory.
 $locales = $container->make(LocaleManager::class);
 $locales->clearCache();
+// Rebuild preview JavaScript without flushing shared Redis.
+$container->make(\Flarum\Formatter\Formatter::class)->flush();
 $settings = $container->make(SettingsRepositoryInterface::class);
 
 $recompiledFrontends = [];

@@ -10,6 +10,8 @@ use Flarum\Settings\SettingsRepositoryInterface;
 $container = (require dirname(__DIR__, 2).'/site.php')->bootApp()->getContainer();
 $locales = $container->make(LocaleManager::class);
 $locales->clearCache();
+// Rebuild preview JavaScript without flushing shared Redis.
+$container->make(\Flarum\Formatter\Formatter::class)->flush();
 $settings = $container->make(SettingsRepositoryInterface::class);
 foreach ($container->make(AssetManager::class)->all() as $assets) {
     (new RecompileFrontendAssets(

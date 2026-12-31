@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 require '/var/www/flarum/vendor/autoload.php';
 
-use Flarum\Formatter\XsltPolyfill;
 use Flarum\Foundation\Config;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Frontend\Compiler\VersionerInterface;
@@ -171,35 +170,11 @@ expectTrue(
     'Expected extensionless PNG bytes to fall back to finfo image/png, got: ' . (string) $detector->detectMimeType('blob-without-ext', $pngHeader)
 );
 
-// 5. Verify XsltPolyfill::url() resolves static .js path through flarum-assets disk (both S3 prefix and disk_urls).
-$xsltVersion = XsltPolyfill::version();
-expectTrue(is_string($xsltVersion) && $xsltVersion !== '', 'Expected XsltPolyfill::version() to be non-empty');
-$xsltS3Url = XsltPolyfill::url($defaultConfig);
-expectTrue(
-    $xsltS3Url === 'https://static.example.com/flarum-assets/xslt-polyfill/xslt-polyfill.min.js?v=' . rawurlencode($xsltVersion),
-    'Expected XsltPolyfill::url() to resolve via flarum-assets S3 disk, got: ' . (string) $xsltS3Url
-);
-$container->instance(Factory::class, new class($sameOriginAssetsDisk) implements Factory {
-    public function __construct(private $assetsDisk) {}
-    public function disk($name = null)
-    {
-        if ($name === 'flarum-assets') {
-            return $this->assetsDisk;
-        }
-        throw new RuntimeException('Unexpected disk request: ' . (string) $name);
-    }
-});
-$xsltSameOriginUrl = XsltPolyfill::url($overrideConfig);
-expectTrue(
-    $xsltSameOriginUrl === 'https://forum.example.com/assets/xslt-polyfill/xslt-polyfill.min.js?v=' . rawurlencode($xsltVersion),
-    'Expected XsltPolyfill::url() to respect disk_urls override, got: ' . (string) $xsltSameOriginUrl
-);
-
-// 6. Verify DiskS3Driver::createS3Client() builds a valid S3Client without leaking custom config keys.
+// 5. Verify DiskS3Driver::createS3Client() builds a valid S3Client without leaking custom config keys.
 $s3Client = DiskS3Driver::createS3Client($baseS3Config + ['disk_urls' => ['flarum-assets' => 'https://forum.example.com/assets']]);
 expectTrue($s3Client instanceof \Aws\S3\S3Client, 'Expected DiskS3Driver::createS3Client() to return Aws\S3\S3Client');
 
-// 7. Verify BufferedVersioner implements VersionerInterface (including allRevisions),
+// 6. Verify BufferedVersioner implements VersionerInterface (including allRevisions),
 // holds writes in memory without mutating inner on discard, and flushes atomically on commitToInner().
 $innerVersioner = new class implements VersionerInterface {
     public array $stored = ['forum.js' => 'old111'];
@@ -227,4 +202,4 @@ expectTrue($innerVersioner->stored === ['forum.js' => 'new222', 'admin.css' => '
 ]);
 expectTrue($phaseOne === ['assets/js/abc123.js', 'extensions/sample/style.css', 'forum.js.map'], 'Expected chunks, static files, and maps in phase 1');
 expectTrue($phaseTwo === ['forum.js', 'admin.css', 'common.js', 'forum-en.js', 'admin-en.css', 'common-zh-Hans.js'], 'Expected root and locale entry bundles in phase 2');
-echo "assets-disk-s3 unit tests passed (26/26)\n";
+echo "assets-disk-s3 unit tests passed\n";

@@ -14,11 +14,6 @@ $staticCopies = [
         'target' => 'hljs-loader/loader.min.js',
         'contentType' => 'application/javascript; charset=utf-8',
     ],
-    [
-        'source' => $root.'/vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js',
-        'target' => 'xslt-polyfill/xslt-polyfill.min.js',
-        'contentType' => 'text/javascript; charset=utf-8',
-    ],
 ];
 
 foreach ($staticCopies as $item) {
@@ -38,7 +33,6 @@ $required = [
     'extensions/the-turk-mathren/katex/katex.min.js',
     'extensions/the-turk-mathren/katex/katex.min.css',
     'hljs-loader/loader.min.js',
-    'xslt-polyfill/xslt-polyfill.min.js',
 ];
 
 foreach ($required as $path) {
