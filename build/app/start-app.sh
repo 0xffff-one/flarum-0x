@@ -33,7 +33,6 @@ case ${1:-app} in
         else
             php flarum assets:publish
             php src/Asset/publish-site-assets.php
-            test -s vendor/flarum/core/js/dist/xslt-polyfill/xslt-polyfill.min.js
             php src/Asset/recompile.php
         fi ;;
     recompile-assets) umask 022; exec php src/Asset/recompile.php ;;

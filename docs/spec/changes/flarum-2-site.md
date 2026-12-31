@@ -1,6 +1,7 @@
 # Flarum 2.0.2 站点定制增量
 
 - Status: Accepted
+- 部分取代：下文 XSLT / `xslt-wasm.js` 发布与验收条款已由 [2.1.2 升级](flarum-2-1-2-upgrade.md)废止，仅作历史记录。
 - Date: 2026-12-21
 - Target Spec: [现状](../site-customizations.md)
 

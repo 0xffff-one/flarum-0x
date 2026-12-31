@@ -1,9 +1,10 @@
 --- a/src/Api/DiscussionResourceFields.php
 +++ b/src/Api/DiscussionResourceFields.php
-@@ -92,2 +92,6 @@
-                     $discussion->afterSave(function ($discussion) use ($newTagIds) {
+@@ -111,3 +111,7 @@
+                     $discussion->afterSave(function ($discussion) use ($newTagIds, $removedTagIds): void {
 +                        // Lock before pivot inserts acquire shared foreign-key locks.
 +                        if ($discussion->wasRecentlyCreated && $newTagIds && $discussion->getConnection()->transactionLevel() > 0) {
 +                            $discussion->getConnection()->table('tags')->whereIn('id', $newTagIds)->orderBy('id')->lockForUpdate()->get();
 +                        }
-                         $discussion->tags()->sync($newTagIds);
+                         $discussion->tags()->detach($removedTagIds);
+                         $discussion->tags()->syncWithoutDetaching($newTagIds);
