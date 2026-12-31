@@ -1,6 +1,7 @@
 # 将 Flarum 2.1 XSLT Polyfill 还原为 `flarum-assets` 静态 `.js` 资产
 
-- Status: Accepted
+- Status: Superseded
+- [2.1.2 升级](flarum-2-1-2-upgrade.md)已废止本提案全部发布、路由、验收与回滚约定。下文仅记录 2.1.0 历史行为。
 - Date: 2026-12-22
 - Target Spec: [现状](../site-customizations.md)
 

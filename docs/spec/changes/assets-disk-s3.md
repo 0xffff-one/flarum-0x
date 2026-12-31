@@ -35,5 +35,5 @@
 
 1. **正向 · 默认 `disk_s3` 与 `disk_urls` 覆写（ASSET-02）**：运行 `tests/site-php/assets-disk-s3.php`，验证未配置 `disk_urls` 时 `flarum-assets` 生成 `<public_base_url>/flarum-assets/<path>`；配置 `disk_urls['flarum-assets']` 后直接生成 `<disk_url>/<path>` 且规范化前导 `/`，同时未覆写的 `flarum-avatars` 仍保持 `<public_base_url>/flarum-avatars/<path>`。
 2. **正向 · `ConfigureHighlightJs` 与 MathRen 磁盘 URL 解析（ASSET-01 / ASSET-02）**：容器注入 S3 版 `flarum-assets` 磁盘后，`ConfigureHighlightJs` 将 `CODE` 模板重写为 `flarum-assets` 磁盘 URL 且无 `jsdelivr.net` 残留；MathRen 默认 KaTeX 路径解析到 `flarum-assets` 磁盘 URL，显式自定义外部 CDN URL 原样保留。
-3. **正向 · Flysystem 发布与全量回归（ASSET-05）**：运行 `bash tests/image/smoke.sh` 验证 `/start-app.sh publish-assets` 通过 `src/Asset/publish-site-assets.php` 发布并校验全部必需资产，且前后台首屏、懒加载 chunk、`/xslt-polyfill` 与其余站点能力全部通过。
+3. **正向 · Flysystem 发布与全量回归（ASSET-05）**：运行 `bash tests/image/smoke.sh` 验证 `/start-app.sh publish-assets` 通过 `src/Asset/publish-site-assets.php` 发布并校验全部必需资产，且前后台首屏、懒加载 chunk 与其余站点能力全部通过。原 XSLT 路由验收已由 [2.1.2 升级](flarum-2-1-2-upgrade.md)废止。
 4. **负向 · 必需资产缺失或非目标磁盘（ASSET-05 / ASSET-02）**：`src/Asset/publish-site-assets.php` 在 `hljs-loader/loader.min.js` 源文件缺失或目标磁盘中任一必需文件不存在/大小为 0 时返回非零退出码阻断发布；单测容器工厂遇到未预期磁盘请求时直接抛出异常失败。

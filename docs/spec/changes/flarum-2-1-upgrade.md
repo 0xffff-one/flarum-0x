@@ -1,6 +1,7 @@
 # Flarum 2.0.2 → 2.1.0 安全升级与基线对齐
 
 - Status: Accepted
+- 部分取代：下文 XSLT 路由、资产与验收条款已由 [2.1.2 升级](flarum-2-1-2-upgrade.md)废止，仅作历史记录。
 - Date: 2026-12-22
 - Target Spec: [现状](../site-customizations.md)
 

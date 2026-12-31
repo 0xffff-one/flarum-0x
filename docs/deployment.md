@@ -1,4 +1,6 @@
-# Deployment & Orchestration Guide (Flarum 2.1.0)
+# Deployment & Orchestration Guide (Flarum 2.1.2)
+
+For upgrades from 2.1.0, follow the [offline migration and rollback contract](spec/changes/flarum-2-1-2-upgrade.md). Republish assets to regenerate preview JavaScript. Rollback requires the matching database and volume snapshots, not just the previous image.
 
 `flarum-0x` publishes a single container image containing PHP 8.5-FPM, Nginx 1.30, and Supervisor. Production orchestration stays in your own deployment repository; this guide documents the container contract for running it with MySQL 8.4 LTS and Redis 7.
 
